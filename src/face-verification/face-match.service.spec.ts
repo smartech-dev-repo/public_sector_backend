@@ -58,6 +58,51 @@ describe('FaceMatchService', () => {
     );
   });
 
+  it('compares against the NIN photo alone when the provider gave no BVN photo', async () => {
+    loadIdPhotos.mockResolvedValue({ bvn: null, nin: Buffer.from('nin') });
+    provider.compare.mockResolvedValue({ results: { nin: { score: 0.55 } } });
+
+    await expect(service.verify(Buffer.from('photo'), loadIdPhotos)).resolves.toEqual({
+      checked: true,
+      minimumScore: 40,
+      scores: { bvn: null, nin: 0.55 },
+      passed: true,
+      problems: {},
+    });
+    expect(provider.compare).toHaveBeenCalledWith(Buffer.from('photo'), { nin: Buffer.from('nin') });
+  });
+
+  it('still fails on a low NIN score when there is no BVN photo', async () => {
+    loadIdPhotos.mockResolvedValue({ bvn: null, nin: Buffer.from('nin') });
+    provider.compare.mockResolvedValue({ results: { nin: { score: 0.2 } } });
+
+    await expect(service.verify(Buffer.from('photo'), loadIdPhotos)).resolves.toMatchObject({
+      passed: false,
+      problems: { nin: 'BELOW_MINIMUM' },
+    });
+  });
+
+  it('fails with NOT_PROVIDED when there is no NIN photo, even if the BVN photo matches', async () => {
+    loadIdPhotos.mockResolvedValue({ bvn: Buffer.from('bvn'), nin: null });
+    provider.compare.mockResolvedValue({ results: { bvn: { score: 0.9 } } });
+
+    await expect(service.verify(Buffer.from('photo'), loadIdPhotos)).resolves.toMatchObject({
+      scores: { bvn: 0.9, nin: null },
+      passed: false,
+      problems: { nin: 'NOT_PROVIDED' },
+    });
+  });
+
+  it("fails without running the engine when there's no ID photo at all", async () => {
+    loadIdPhotos.mockResolvedValue({ bvn: null, nin: null });
+
+    await expect(service.verify(Buffer.from('photo'), loadIdPhotos)).resolves.toMatchObject({
+      passed: false,
+      problems: { nin: 'NOT_PROVIDED' },
+    });
+    expect(provider.compare).not.toHaveBeenCalled();
+  });
+
   it('compares whole percentages, as the back office shows them', async () => {
     provider.compare.mockResolvedValue({
       results: { bvn: { score: 0.395 }, nin: { score: 0.394 } },

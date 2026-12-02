@@ -408,6 +408,30 @@ describe('ClientOnboardingService', () => {
       });
     });
 
+    it('stores only the NIN photo when the provider gives no BVN photo', async () => {
+      prisma.clientOnboarding.findUnique.mockResolvedValue({ id: 'onboarding-1', step: 'IPPIS_LINKED' });
+      identityVerificationService.lookupBvn.mockResolvedValue({
+        firstName: 'Jane', lastName: 'Doe', dateOfBirth: null, phoneNumber: null, photoBase64: null,
+        gender: null, stateOfOrigin: null, lgaOfOrigin: null, stateOfResidence: null, lgaOfResidence: null,
+        maritalStatus: null, address: null, city: null,
+      });
+      identityVerificationService.lookupNin.mockResolvedValue({
+        firstName: 'Jane', lastName: 'Doe', dateOfBirth: null, phoneNumber: null, photoBase64: 'bmluLXBob3Rv',
+        gender: null, stateOfOrigin: null, lgaOfOrigin: null, stateOfResidence: null, lgaOfResidence: null,
+        maritalStatus: null, address: null, city: null,
+      });
+      prisma.clientOnboarding.update.mockResolvedValue({ id: 'onboarding-1' });
+
+      await service.submitIdentity('client-1', '12345678901', '98765432109');
+
+      expect(fileStorageProvider.putObject).toHaveBeenCalledTimes(1);
+      expect(fileStorageProvider.putObject).toHaveBeenCalledWith('client-onboarding/client-1/nin-selfie.jpg', Buffer.from('nin-photo'));
+      expect(prisma.clientOnboarding.update).toHaveBeenCalledWith({
+        where: { clientId: 'client-1' },
+        data: expect.objectContaining({ bvnSelfie: null, ninSelfie: 'client-onboarding/client-1/nin-selfie.jpg', identityVerified: true }),
+      });
+    });
+
     it('stores a null identityDateOfBirth when Dojah returns no date of birth', async () => {
       prisma.clientOnboarding.findUnique.mockResolvedValue({ id: 'onboarding-1', step: 'IPPIS_LINKED' });
       identityVerificationService.lookupBvn.mockResolvedValue({
@@ -608,6 +632,17 @@ describe('ClientOnboardingService', () => {
         where: { id: 'client-1' },
         data: { status: 'VERIFIED' },
       });
+    });
+
+    it('gives the comparison no BVN photo when the provider gave none', async () => {
+      prisma.clientOnboarding.findUnique.mockResolvedValue({ ...atIdentitySubmitted, bvnSelfie: null });
+      faceMatchService.verify.mockResolvedValue(passed);
+      prisma.clientOnboarding.update.mockResolvedValue({ id: 'onboarding-1' });
+
+      await service.submitFaceMatch('client-1', Buffer.from('selfie'));
+
+      const loadIdPhotos = faceMatchService.verify.mock.calls[0][1] as () => Promise<unknown>;
+      await expect(loadIdPhotos()).resolves.toEqual({ bvn: null, nin: Buffer.from('bytes of nin-key') });
     });
 
     it('gives the comparison the BVN and NIN photos from storage, empty when one is missing', async () => {

@@ -15,8 +15,14 @@ import { FaceMatchSettingsService } from './face-match-settings.service';
 
 export type IdentityPhoto = 'bvn' | 'nin';
 
-/** Why one ID photo didn't pass. */
-export type FaceMatchProblem = 'BELOW_MINIMUM' | ReferenceProblem;
+/** Why one ID photo didn't pass. NOT_PROVIDED: the identity provider gave no NIN photo. */
+export type FaceMatchProblem = 'BELOW_MINIMUM' | 'NOT_PROVIDED' | ReferenceProblem;
+
+/**
+ * The NIN photo must be compared. The BVN photo is compared when the identity provider gave one
+ * (Dojah does, Adhere's BVN lookup doesn't); without it, the NIN photo decides alone.
+ */
+const REQUIRED_PHOTOS: readonly IdentityPhoto[] = ['nin'];
 
 export type FaceMatchOutcome =
   /** Comparison is switched off; the photo isn't judged. */
@@ -24,7 +30,7 @@ export type FaceMatchOutcome =
   | {
       checked: true;
       minimumScore: number;
-      /** 0..1 per ID photo; null when that photo couldn't be compared. */
+      /** 0..1 per ID photo; null when that photo couldn't be compared or wasn't provided. */
       scores: Record<IdentityPhoto, number | null>;
       passed: boolean;
       /** ID photos that didn't pass, and why. Empty when passed. */
@@ -60,7 +66,7 @@ export class FaceMatchService {
    */
   async verify(
     photo: Buffer,
-    loadIdPhotos: () => Promise<Record<IdentityPhoto, Buffer>>,
+    loadIdPhotos: () => Promise<Record<IdentityPhoto, Buffer | null>>,
   ): Promise<FaceMatchOutcome> {
     const { enabled, minimumScore } = await this.settings.get();
     if (!enabled) {
@@ -68,9 +74,17 @@ export class FaceMatchService {
     }
 
     const idPhotos = await loadIdPhotos();
+    // Only the photos that exist are sent; an empty buffer (saved, then lost) is still compared, and fails.
+    const references = Object.fromEntries(
+      Object.entries(idPhotos).filter((entry): entry is [IdentityPhoto, Buffer] => entry[1] !== null),
+    ) as Partial<Record<IdentityPhoto, Buffer>>;
+    if (Object.keys(references).length === 0) {
+      // No ID photo at all: nothing to compare against, so the client goes to manual review.
+      return { checked: true, minimumScore, scores: { bvn: null, nin: null }, passed: false, problems: { nin: 'NOT_PROVIDED' } };
+    }
     let comparison;
     try {
-      comparison = await this.provider.compare(photo, idPhotos);
+      comparison = await this.provider.compare(photo, references as Record<string, Buffer>);
     } catch (error) {
       if (error instanceof FaceEngineUnavailableError) {
         throw new ServiceUnavailableException(
@@ -92,6 +106,10 @@ export class FaceMatchService {
     const problems: Partial<Record<IdentityPhoto, FaceMatchProblem>> = {};
     for (const name of ['bvn', 'nin'] as const) {
       const result = comparison.results[name];
+      if (!result) {
+        if (REQUIRED_PHOTOS.includes(name)) problems[name] = 'NOT_PROVIDED';
+        continue;
+      }
       if ('error' in result) {
         problems[name] = result.error;
         continue;

@@ -101,6 +101,42 @@ describe('AuditAlertService', () => {
     expect(email.send.mock.calls[0][0].subject).toContain('from one IP address');
   });
 
+  it('emails a service alert on the first identity provider failure in 30 minutes, with what to do', async () => {
+    const event = {
+      action: 'identity.provider_failed',
+      actorType: 'SYSTEM',
+      ip: '10.0.0.1',
+      metadata: { provider: 'adhere', lookup: 'BVN', reason: 'wallet-empty' },
+    };
+    prisma.auditLog.count.mockResolvedValue(1);
+    await build('ops@x.test').evaluate(event);
+
+    expect(email.send).toHaveBeenCalledTimes(1);
+    const sent = email.send.mock.calls[0][0];
+    expect(sent.subject).toBe('Service alert: BVN/NIN lookups are failing at the identity provider (adhere)');
+    expect(sent.text).toContain('Check: BVN');
+    expect(sent.text).toContain('The wallet at the provider is empty. Fund it to resume lookups.');
+    expect(sent.text).not.toContain('10.0.0.1');
+    expect(prisma.auditLog.count.mock.calls[0][0].where).toMatchObject({
+      action: 'identity.provider_failed',
+      metadata: { path: ['provider'], equals: 'adhere' },
+    });
+
+    prisma.auditLog.count.mockResolvedValue(2);
+    await build('ops@x.test').evaluate(event);
+    expect(email.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains an HTTP error reason from the provider', async () => {
+    prisma.auditLog.count.mockResolvedValue(1);
+    await build('ops@x.test').evaluate({
+      action: 'identity.provider_failed',
+      actorType: 'SYSTEM',
+      metadata: { provider: 'dojah', lookup: 'NIN', reason: 'http-503' },
+    });
+    expect(email.send.mock.calls[0][0].text).toContain('The provider answered with error 503.');
+  });
+
   it('prefers the saved list over the server setting, skipping anyone switched off', async () => {
     prisma.alertRecipient.findMany.mockResolvedValue([
       { email: 'on@x.test', isActive: true },

@@ -5,7 +5,11 @@ export interface IdentityLookupResult {
   lastName: string;
   dateOfBirth: string | null;
   phoneNumber: string | null;
-  photoBase64: string;
+  /**
+   * The ID photo, base64. Null when the provider gives none (Adhere's BVN lookup, for one):
+   * the face match then compares against the photos that exist.
+   */
+  photoBase64: string | null;
   gender: string | null;
   stateOfOrigin: string | null;
   lgaOfOrigin: string | null;
@@ -16,6 +20,10 @@ export interface IdentityLookupResult {
   city: string | null;
 }
 
+/**
+ * Resolves with the person, or throws IdentityNotFoundError (no record) or
+ * IdentityProviderUnavailableError (the provider couldn't answer). See identity-lookup-errors.ts.
+ */
 export interface IdentityVerificationProvider {
   readonly name: string;
   lookupBvn(bvn: string): Promise<IdentityLookupResult>;
