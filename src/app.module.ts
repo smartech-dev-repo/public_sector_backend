@@ -5,6 +5,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { LoggerModule } from 'nestjs-pino';
+import { redactingSerializers } from './observability/log-redaction';
 import { AppController } from './app.controller';
 import { RequestIdInterceptor } from './observability/request-id.interceptor';
 import { PrismaModule } from './prisma/prisma.module';
@@ -49,6 +50,8 @@ import { HealthModule } from './health/health.module';
       useFactory: (configService: ConfigService) => ({
         pinoHttp: {
           level: configService.get<string>('LOG_LEVEL', 'info'),
+          // Tokens, cookies, the proxy secret and similar values are logged as [REDACTED].
+          serializers: redactingSerializers,
           transport:
             configService.get<string>('NODE_ENV') === 'development'
               ? { target: 'pino-pretty', options: { singleLine: true } }
