@@ -31,6 +31,29 @@ describe('resolveCorsOrigin', () => {
     process.env.CORS_ORIGINS = 'https://admin.example.com,,';
     expect(resolveCorsOrigin()).toEqual(['https://admin.example.com']);
   });
+
+  it('reduces each entry to the exact origin the browser sends', () => {
+    process.env.CORS_ORIGINS =
+      '"https://Admin.Example.com/", \'https://app.example.com/login\';http://localhost:3000/\nhttps://www.example.com:443';
+    expect(resolveCorsOrigin()).toEqual([
+      'https://admin.example.com',
+      'https://app.example.com',
+      'http://localhost:3000',
+      'https://www.example.com',
+    ]);
+  });
+
+  it('strips quotes around the whole value', () => {
+    process.env.CORS_ORIGINS = '"https://a.example.com,https://b.example.com"';
+    expect(resolveCorsOrigin()).toEqual(['https://a.example.com', 'https://b.example.com']);
+  });
+
+  it('skips and reports entries without a scheme', () => {
+    process.env.CORS_ORIGINS = 'admin.example.com,https://app.example.com,https://app.example.com/';
+    const warn = jest.fn();
+    expect(resolveCorsOrigin(warn)).toEqual(['https://app.example.com']);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"admin.example.com"'));
+  });
 });
 
 describe('resolveTrustProxyHops', () => {

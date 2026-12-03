@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
+import { Logger as NestLogger, ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger } from 'nestjs-pino';
 import { NextFunction, Request, Response } from 'express';
@@ -12,15 +12,39 @@ import {
   resolveClientIpHeader,
 } from './common/client-ip.middleware';
 
-export function resolveCorsOrigin(): boolean | string[] {
-  const raw = process.env.CORS_ORIGINS?.trim();
+/**
+ * The browser sends `Origin: https://host[:port]` and the cors package compares it to each entry
+ * exactly, so entries are reduced to that form: quotes, trailing slashes and paths are dropped and
+ * the host is lowercased. Commas, semicolons, spaces or new lines all separate entries. An entry
+ * that isn't an http(s) URL (e.g. no scheme) is skipped and reported through `warn`.
+ */
+export function resolveCorsOrigin(
+  warn: (message: string) => void = () => undefined,
+): boolean | string[] {
+  const raw = process.env.CORS_ORIGINS?.trim().replace(/^(['"])(.*)\1$/s, '$2').trim();
   if (!raw) {
     return false;
   }
   if (raw === '*') {
     return true;
   }
-  return raw.split(',').map((origin) => origin.trim()).filter(Boolean);
+  const origins = new Set<string>();
+  for (const entry of raw.split(/[\s,;]+/)) {
+    const value = entry.replace(/^['"]+|['"]+$/g, '');
+    if (!value) continue;
+    let url: URL | null = null;
+    try {
+      url = new URL(value);
+    } catch {
+      url = null;
+    }
+    if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) {
+      warn(`CORS_ORIGINS: skipped "${value}", write it as https://host (or http://host:port)`);
+      continue;
+    }
+    origins.add(url.origin);
+  }
+  return [...origins];
 }
 
 // How many reverse proxies sit in front of the API. Without this, req.ip is the
@@ -60,7 +84,16 @@ async function bootstrap() {
     next();
   });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
-  app.enableCors({ origin: resolveCorsOrigin() });
+  const corsLog = new NestLogger('CORS');
+  const corsOrigin = resolveCorsOrigin((message) => corsLog.warn(message));
+  corsLog.log(
+    corsOrigin === true
+      ? 'Allowing every origin'
+      : corsOrigin === false || corsOrigin.length === 0
+        ? 'No origin allowed (CORS_ORIGINS is empty)'
+        : `Allowed origins: ${corsOrigin.join(', ')}`,
+  );
+  app.enableCors({ origin: corsOrigin });
   await app.listen(process.env.PORT ?? 3000);
 }
 if (require.main === module) {

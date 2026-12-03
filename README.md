@@ -251,7 +251,14 @@ Controlled by `CORS_ORIGINS`: a comma-separated allowlist
 (`https://admin.example.com,https://app.example.com`), `*` to allow any
 origin, or unset/empty to disable CORS entirely (the default — no
 `Access-Control-Allow-Origin` header is sent). Adjust it per environment
-without a code change.
+without a code change; the API reads it at startup, so redeploy after changing it.
+
+Each entry must name the scheme and host (`https://admin.example.com`). Trailing
+slashes, paths, quotes and upper case are cleaned up, and commas, semicolons,
+spaces or new lines all separate entries. `www.example.com` and `example.com`
+are different origins, as are `http` and `https`: list each one the site is served
+on. An entry without `https://` is skipped. At startup the API logs `[CORS] Allowed origins: …`,
+plus a warning for each entry it skipped.
 
 ## Notes on the stack
 
