@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { DojahIdentityVerificationProvider } from './dojah-identity-verification.provider';
+import { IdentityNotFoundError, IdentityProviderUnavailableError } from './identity-lookup-errors';
 
 function fakeConfig(values: Record<string, string>): ConfigService {
   return {
@@ -96,9 +97,31 @@ describe('DojahIdentityVerificationProvider', () => {
     expect(result.maritalStatus).toBeNull();
   });
 
-  it('throws when Dojah returns a non-ok response', async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 404 });
-    await expect(provider.lookupBvn('12345678901')).rejects.toThrow('404');
+  it.each([
+    [404, 'not-found'],
+    [400, 'not-found'],
+    [401, 'login-refused'],
+    [402, 'wallet-empty'],
+    [429, 'rate-limited'],
+    [503, 'http-503'],
+  ])('classifies a %s answer as %s', async (status, expected) => {
+    fetchMock.mockResolvedValue({ ok: false, status });
+    const error = await provider.lookupBvn('12345678901').catch((e) => e);
+    expect(error instanceof IdentityNotFoundError ? 'not-found' : (error as IdentityProviderUnavailableError).reason).toBe(expected);
+  });
+
+  it('classifies a network failure, an unreadable answer and missing keys', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
+    await expect(provider.lookupNin('12345678901')).rejects.toMatchObject({ reason: 'unreachable' });
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) });
+    await expect(provider.lookupNin('12345678901')).rejects.toMatchObject({ reason: 'bad-response' });
+    const unconfigured = new DojahIdentityVerificationProvider(fakeConfig({}));
+    await expect(unconfigured.lookupNin('12345678901')).rejects.toMatchObject({ reason: 'not-configured' });
+  });
+
+  it('gives a null photo when Dojah sends none', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ entity: { first_name: 'A', last_name: 'B', image: '' } }) });
+    await expect(provider.lookupBvn('12345678901')).resolves.toMatchObject({ photoBase64: null });
   });
 
   it('uses DOJAH_BASE_URL when set (e.g. production)', async () => {

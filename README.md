@@ -251,7 +251,14 @@ Controlled by `CORS_ORIGINS`: a comma-separated allowlist
 (`https://admin.example.com,https://app.example.com`), `*` to allow any
 origin, or unset/empty to disable CORS entirely (the default — no
 `Access-Control-Allow-Origin` header is sent). Adjust it per environment
-without a code change.
+without a code change; the API reads it at startup, so redeploy after changing it.
+
+Each entry must name the scheme and host (`https://admin.example.com`). Trailing
+slashes, paths, quotes and upper case are cleaned up, and commas, semicolons,
+spaces or new lines all separate entries. `www.example.com` and `example.com`
+are different origins, as are `http` and `https`: list each one the site is served
+on. An entry without `https://` is skipped. At startup the API logs `[CORS] Allowed origins: …`,
+plus a warning for each entry it skipped.
 
 ## Notes on the stack
 
@@ -699,14 +706,34 @@ that was revised to give Agent the same TOTP option Admin has.
 ## Client/IPPIS onboarding
 
 After phone/OTP login, a Client links their IPPIS number, submits BVN/NIN
-for lookup (via a pluggable `IdentityVerificationProvider` — mock by
-default, `DojahIdentityVerificationProvider` when
-`IDENTITY_VERIFICATION_PROVIDER=dojah` and `DOJAH_APP_ID`/`DOJAH_SECRET_KEY`
-are set), then uploads four required documents (NIN Card, Work ID,
+for lookup, then uploads four required documents (NIN Card, Work ID,
 Passport Photo, Signature), then submits a live selfie compared against
-both the BVN and NIN reference photos (see [Face comparison](#face-comparison)).
-Passing both auto-verifies the client; any failure routes to
+the BVN and NIN reference photos (see [Face comparison](#face-comparison)).
+Passing auto-verifies the client; any failure routes to
 `MANUAL_REVIEW` (existing `clients:review` permission covers visibility).
+
+### Identity provider (BVN/NIN lookup)
+
+One provider is active, chosen by `IDENTITY_VERIFICATION_PROVIDER`:
+
+| Value | Provider | Settings | BVN photo |
+|---|---|---|---|
+| `mock` (default) | Invented data, for local work only | none | yes |
+| `dojah` | Dojah, `/api/v1/kyc/{bvn,nin}/advance` | `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `DOJAH_BASE_URL` (sandbox by default) | yes |
+| `adhere` | Adhere (SmartComply), `POST /api/onboarding/nigeria_kyc/{bvn,nin}/` | `ADHERE_SECRET_KEY`, `ADHERE_BASE_URL` | only if the answer carries one |
+
+- **Photos.** The NIN photo is always required for the face match. The BVN photo is
+  compared when the provider gives one; without it (Adhere), the NIN photo decides alone and
+  the back office shows the BVN photo as not provided.
+- **Not found.** A number the provider has no record of answers `422` ("We couldn't find a
+  record for this BVN. Check the number and try again.").
+- **Provider failure** (outage, timeout, refused keys, empty wallet, missing keys). The lookup
+  stops; there is no automatic switch to another provider. The caller gets `503` "Identity
+  verification can't be completed right now. Please try again later.", which never names the
+  provider. An `identity.provider_failed` audit event records the provider, the check and a
+  short reason (never the number), and the alert recipients get one "Service alert" email per
+  provider per 30 minutes saying what to fix.
+- Adhere has no sandbox and charges every call, so lookups are never retried.
 
 The step order is `PHONE_VERIFIED` → `IPPIS_LINKED` → `IDENTITY_SUBMITTED`
 → `DOCUMENTS_SUBMITTED` → `FACE_MATCH_PENDING`/`COMPLETED`.

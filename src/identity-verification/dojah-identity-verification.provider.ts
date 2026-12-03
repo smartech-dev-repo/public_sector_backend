@@ -2,6 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { IdentityLookupResult, IdentityVerificationProvider } from './identity-verification-provider.interface';
 import { outboundFetch } from '../common/outbound-fetch.util';
+import {
+  IdentityNotFoundError,
+  IdentityProviderUnavailableError,
+  ProviderFailureReason,
+  networkFailure,
+  photoOrNull,
+} from './identity-lookup-errors';
 
 interface DojahBvnEntity {
   first_name: string;
@@ -50,20 +57,44 @@ export class DojahIdentityVerificationProvider implements IdentityVerificationPr
     };
   }
 
-  async lookupBvn(bvn: string): Promise<IdentityLookupResult> {
-    const response = await outboundFetch(`${this.baseUrl()}/api/v1/kyc/bvn/advance?bvn=${encodeURIComponent(bvn)}`, {
-      headers: this.headers(),
-    });
-    if (!response.ok) {
-      throw new Error(`Dojah BVN lookup failed with status ${response.status}`);
+  /** The `entity` of a successful answer; throws the matching lookup error otherwise. */
+  private async get<T>(path: string): Promise<T> {
+    let headers: Record<string, string>;
+    try {
+      headers = this.headers();
+    } catch {
+      throw new IdentityProviderUnavailableError('not-configured', 'DOJAH_APP_ID or DOJAH_SECRET_KEY is not set');
     }
-    const body = (await response.json()) as { entity: DojahBvnEntity };
+    let response: Response;
+    try {
+      response = await outboundFetch(`${this.baseUrl()}${path}`, { headers });
+    } catch (error) {
+      throw networkFailure(error);
+    }
+    // Dojah answers 400/404 for a number it has no record of (or rejects as invalid).
+    if (response.status === 400 || response.status === 404) throw new IdentityNotFoundError();
+    if (!response.ok) {
+      const reason: ProviderFailureReason =
+        response.status === 401 || response.status === 403 ? 'login-refused'
+          : response.status === 402 ? 'wallet-empty'
+            : response.status === 429 ? 'rate-limited'
+              : `http-${response.status}`;
+      throw new IdentityProviderUnavailableError(reason);
+    }
+    const body = (await response.json().catch(() => null)) as { entity?: T } | null;
+    if (!body?.entity || typeof body.entity !== 'object') throw new IdentityProviderUnavailableError('bad-response');
+    return body.entity;
+  }
+
+  async lookupBvn(bvn: string): Promise<IdentityLookupResult> {
+    const entity = await this.get<DojahBvnEntity>(`/api/v1/kyc/bvn/advance?bvn=${encodeURIComponent(bvn)}`);
+    const body = { entity };
     return {
       firstName: body.entity.first_name,
       lastName: body.entity.last_name,
       dateOfBirth: body.entity.date_of_birth,
       phoneNumber: body.entity.phone_number1,
-      photoBase64: body.entity.image,
+      photoBase64: photoOrNull(body.entity.image),
       gender: body.entity.gender ?? null,
       stateOfOrigin: body.entity.state_of_origin ?? null,
       lgaOfOrigin: body.entity.lga_of_origin ?? null,
@@ -76,19 +107,14 @@ export class DojahIdentityVerificationProvider implements IdentityVerificationPr
   }
 
   async lookupNin(nin: string): Promise<IdentityLookupResult> {
-    const response = await outboundFetch(`${this.baseUrl()}/api/v1/kyc/nin/advance?nin=${encodeURIComponent(nin)}`, {
-      headers: this.headers(),
-    });
-    if (!response.ok) {
-      throw new Error(`Dojah NIN lookup failed with status ${response.status}`);
-    }
-    const body = (await response.json()) as { entity: DojahNinEntity };
+    const entity = await this.get<DojahNinEntity>(`/api/v1/kyc/nin/advance?nin=${encodeURIComponent(nin)}`);
+    const body = { entity };
     return {
       firstName: body.entity.first_name,
       lastName: body.entity.last_name,
       dateOfBirth: body.entity.date_of_birth,
       phoneNumber: body.entity.phone_number,
-      photoBase64: body.entity.photo,
+      photoBase64: photoOrNull(body.entity.photo),
       gender: body.entity.gender ?? null,
       stateOfOrigin: null,
       lgaOfOrigin: null,

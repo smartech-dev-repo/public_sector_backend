@@ -19,6 +19,21 @@ const BLOCKED_ACCESS_WINDOW_MS = 15 * 60 * 1000;
 const UPLOAD_REJECTED_ACTION = 'upload.rejected';
 const UPLOAD_REJECTED_THRESHOLD = 3;
 const UPLOAD_REJECTED_WINDOW_MS = 15 * 60 * 1000;
+const IDENTITY_PROVIDER_FAILED_ACTION = 'identity.provider_failed';
+const IDENTITY_PROVIDER_ALERT_WINDOW_MS = 30 * 60 * 1000;
+
+/** What each identity provider failure reason means, for the alert email. */
+const IDENTITY_FAILURE_REASONS: Record<string, string> = {
+  'not-configured': "The provider's keys are not set on the API.",
+  unreachable: "The provider's server could not be reached.",
+  timeout: 'The provider did not answer in time.',
+  'login-refused': "The provider refused our keys. Check that they are correct and haven't expired.",
+  'wallet-empty': 'The wallet at the provider is empty. Fund it to resume lookups.',
+  'rate-limited': 'The provider is limiting our requests.',
+  'source-unavailable': 'The provider says its source (NIBSS/NIMC) cannot process checks at the moment.',
+  'bad-response': 'The provider answered with something we could not read.',
+  'unexpected-error': 'The lookup failed unexpectedly. Check the API logs.',
+};
 
 export interface AlertableEvent {
   action: string;
@@ -62,7 +77,8 @@ export class AuditAlertService {
         ALERT_SUBJECTS[event.action] ??
         (await this.failedLoginSubject(event)) ??
         (await this.blockedAccessSubject(event)) ??
-        (await this.rejectedUploadSubject(event));
+        (await this.rejectedUploadSubject(event)) ??
+        (await this.identityProviderSubject(event));
       if (!subject) return;
 
       const recipients = await this.recipients();
@@ -75,14 +91,15 @@ export class AuditAlertService {
         `Done by: ${event.actorType}${event.actorId ? ` ${event.actorId}` : ''}`,
         // Blocked access alerts are about the agent, so they name no client.
         event.targetId && event.action !== BLOCKED_ACCESS_ACTION ? `Record: ${event.targetType} ${event.targetId}` : null,
-        event.ip ? `IP address: ${event.ip}` : null,
+        event.ip && event.action !== IDENTITY_PROVIDER_FAILED_ACTION ? `IP address: ${event.ip}` : null,
+        ...this.identityProviderLines(event),
       ].filter((line): line is string => line !== null);
 
       await Promise.all(
         recipients.map((to) =>
           this.emailService.send({
             to,
-            subject: `Security alert: ${subject}`,
+            subject: `${event.action === IDENTITY_PROVIDER_FAILED_ACTION ? 'Service alert' : 'Security alert'}: ${subject}`,
             text: lines.join('\n'),
             html: `<p>${lines.map(escapeHtml).join('<br>')}</p><p>Open the Audit Trail in the back office for details.</p>`,
           }),
@@ -91,6 +108,33 @@ export class AuditAlertService {
     } catch (error) {
       this.logger.error(`Could not send audit alert for ${event.action}: ${error instanceof Error ? error.message : error}`);
     }
+  }
+
+  // The first failure at a provider in 30 minutes; the rest of an outage stays quiet. Counted per
+  // provider, so switching providers mid-outage still alerts.
+  private async identityProviderSubject(event: AlertableEvent): Promise<string | null> {
+    if (event.action !== IDENTITY_PROVIDER_FAILED_ACTION) return null;
+    const provider = (event.metadata as { provider?: string } | undefined)?.provider ?? 'unknown';
+    const failures = await this.prisma.auditLog.count({
+      where: {
+        action: IDENTITY_PROVIDER_FAILED_ACTION,
+        metadata: { path: ['provider'], equals: provider },
+        createdAt: { gte: new Date(Date.now() - IDENTITY_PROVIDER_ALERT_WINDOW_MS) },
+      },
+    });
+    return failures === 1 ? `BVN/NIN lookups are failing at the identity provider (${provider})` : null;
+  }
+
+  private identityProviderLines(event: AlertableEvent): string[] {
+    if (event.action !== IDENTITY_PROVIDER_FAILED_ACTION) return [];
+    const { provider, lookup, reason } = (event.metadata ?? {}) as { provider?: string; lookup?: string; reason?: string };
+    return [
+      `Provider: ${provider ?? 'unknown'}`,
+      `Check: ${lookup ?? 'unknown'}`,
+      `Reason: ${(reason && IDENTITY_FAILURE_REASONS[reason]) ?? (reason?.startsWith('http-') ? `The provider answered with error ${reason.slice(5)}.` : reason ?? 'unknown')}`,
+      'Clients, agents and admins were told the check cannot be completed right now and to try again later.',
+      'No more emails are sent for this provider for 30 minutes; every failure is in the Audit Trail.',
+    ];
   }
 
   // Several refused files in a row is someone probing with disguised files, not a mistake. Counted

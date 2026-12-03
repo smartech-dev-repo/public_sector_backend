@@ -225,10 +225,16 @@ export class ClientOnboardingService {
     ninResult: IdentityLookupResult,
     identityVerified: boolean,
   ) {
-    const bvnSelfieKey = `client-onboarding/${clientId}/bvn-selfie.jpg`;
-    const ninSelfieKey = `client-onboarding/${clientId}/nin-selfie.jpg`;
-    await this.fileStorageProvider.putObject(bvnSelfieKey, Buffer.from(bvnResult.photoBase64, 'base64'));
-    await this.fileStorageProvider.putObject(ninSelfieKey, Buffer.from(ninResult.photoBase64, 'base64'));
+    // A provider may give no photo (Adhere's BVN lookup): nothing is stored, and the face match
+    // then compares against the photos that exist.
+    const storePhoto = async (photoBase64: string | null, name: string) => {
+      if (!photoBase64) return null;
+      const key = `client-onboarding/${clientId}/${name}.jpg`;
+      await this.fileStorageProvider.putObject(key, Buffer.from(photoBase64, 'base64'));
+      return key;
+    };
+    const bvnSelfieKey = await storePhoto(bvnResult.photoBase64, 'bvn-selfie');
+    const ninSelfieKey = await storePhoto(ninResult.photoBase64, 'nin-selfie');
 
     const step = await this.determineStepAfterIdentity(onboarding.id);
 
@@ -311,15 +317,18 @@ export class ClientOnboardingService {
     return { documentType: document.documentType, uploadedAt: document.uploadedAt, url };
   }
 
-  /** The BVN and NIN photos saved at the identity step; an empty buffer if one is missing. */
+  /**
+   * The BVN and NIN photos saved at the identity step. Null when the provider gave none; an empty
+   * buffer when one was saved but has since gone missing from storage (compared, and fails).
+   */
   private async loadIdPhotos(onboarding: { bvnSelfie: string | null; ninSelfie: string | null }) {
-    const load = (key: string | null) =>
+    const load = (key: string | null): Promise<Buffer | null> =>
       key
         ? this.fileStorageProvider.getObject(key).catch((error: unknown) => {
             if (error instanceof NotFoundException) return Buffer.alloc(0);
             throw error;
           })
-        : Promise.resolve(Buffer.alloc(0));
+        : Promise.resolve(null);
     const [bvn, nin] = await Promise.all([load(onboarding.bvnSelfie), load(onboarding.ninSelfie)]);
     return { bvn, nin };
   }
