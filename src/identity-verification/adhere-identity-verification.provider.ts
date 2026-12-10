@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   IdentityLookupResult,
@@ -23,6 +23,19 @@ const WALLET_EMPTY = /(not|n't) have enough money|fund your wallet/i;
 const text = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim() : null;
 
+/** The first non-empty string among `keys`; Adhere's field names differ between lookups. */
+const pick = (data: Record<string, unknown>, ...keys: string[]): string | null => {
+  for (const key of keys) {
+    const value = text(data[key]);
+    if (value) return value;
+  }
+  return null;
+};
+
+/** Adhere's message for the log: short, with any number long enough to be a BVN/NIN/phone hidden. */
+const loggable = (value: unknown): string | null =>
+  typeof value === 'string' ? value.replace(/\d{6,}/g, '[number]').slice(0, 200) : null;
+
 /**
  * Adhere (SmartComply) BVN and NIN lookups. Same calls as Camco and smartech-saas use:
  * POST a JSON body to a path ending in a slash, `x-access-token: <secret key>`.
@@ -34,6 +47,7 @@ const text = (value: unknown): string | null =>
 @Injectable()
 export class AdhereIdentityVerificationProvider implements IdentityVerificationProvider {
   readonly name = 'adhere';
+  private readonly logger = new Logger(AdhereIdentityVerificationProvider.name);
 
   constructor(private readonly configService: ConfigService) {}
 
@@ -61,6 +75,14 @@ export class AdhereIdentityVerificationProvider implements IdentityVerificationP
     body: Record<string, string>,
   ): Promise<Record<string, any>> {
     const secretKey = this.secretKey();
+    const started = Date.now();
+    // One line per (charged) call, for diagnosing production: endpoint, HTTP status, Adhere's
+    // status and message, duration. Never the key, the number or the person's data.
+    const log = (httpStatus: number | string, providerStatus: unknown, message: unknown) =>
+      this.logger.log(
+        `[identity][adhere] POST ${path} -> ${httpStatus} status=${JSON.stringify(text(providerStatus))} ` +
+          `${Date.now() - started}ms message=${JSON.stringify(loggable(message))}`,
+      );
     let response: Response;
     try {
       response = await outboundFetch(`${this.baseUrl()}${path}`, {
@@ -73,18 +95,22 @@ export class AdhereIdentityVerificationProvider implements IdentityVerificationP
         body: JSON.stringify(body),
       });
     } catch (error) {
-      throw networkFailure(error);
+      const failure = networkFailure(error);
+      log('failed', null, failure.reason);
+      throw failure;
     }
 
     let payload: any;
     try {
       payload = await response.json();
     } catch {
+      log(response.status, null, 'response was not JSON');
       throw new IdentityProviderUnavailableError(
         response.ok ? 'bad-response' : `http-${response.status}`,
       );
     }
     const message = text(payload?.message) ?? '';
+    log(response.status, payload?.status, message);
 
     if (response.ok && payload?.status === 'success') {
       // Adhere has answered 200 + success with a plain string in `data` when nothing matched.
@@ -121,50 +147,66 @@ export class AdhereIdentityVerificationProvider implements IdentityVerificationP
     );
   }
 
+  /**
+   * A successful answer with no name means Adhere's shape changed, not that the number is wrong:
+   * report it as a provider failure (admins are alerted) instead of telling the person to recheck.
+   */
+  private requireName(data: Record<string, unknown>, first: string | null, last: string | null) {
+    if (first || last) return;
+    this.logger.warn(
+      `[identity][adhere] answer had no name; fields present: ${Object.keys(data).sort().join(',')}`,
+    );
+    throw new IdentityProviderUnavailableError('bad-response');
+  }
+
   async lookupBvn(bvn: string): Promise<IdentityLookupResult> {
-    // DOC: v3/kyc/nigeria/BVN
+    // DOC: v3/kyc/nigeria/BVN. The live answer uses camelCase; the other spellings are fallbacks.
     const data = await this.post('/api/onboarding/nigeria_kyc/bvn/', { bvn });
-    if (!text(data.firstName) && !text(data.lastName))
-      throw new IdentityNotFoundError();
+    const firstName = pick(data, 'firstName', 'firstname', 'first_name');
+    const lastName = pick(data, 'lastName', 'lastname', 'surname', 'last_name');
+    this.requireName(data, firstName, lastName);
     return {
-      firstName: text(data.firstName) ?? '',
-      lastName: text(data.lastName) ?? '',
-      dateOfBirth: toIsoDate(data.dateOfBirth),
-      phoneNumber: text(data.phoneNumber1) ?? text(data.phoneNumber),
+      firstName: firstName ?? '',
+      lastName: lastName ?? '',
+      dateOfBirth: toIsoDate(pick(data, 'dateOfBirth', 'birthdate', 'date_of_birth')),
+      phoneNumber: pick(data, 'phoneNumber1', 'phoneNumber', 'phone_number1', 'phone_number'),
       // Not in the documented answer; used when present.
-      photoBase64: photoOrNull(data.image ?? data.photo ?? data.base64Image),
-      gender: text(data.gender),
-      stateOfOrigin: text(data.stateOfOrigin),
-      lgaOfOrigin: text(data.lgaOfOrigin),
-      stateOfResidence: text(data.stateOfResidence),
-      lgaOfResidence: text(data.lgaOfResidence),
-      maritalStatus: text(data.maritalStatus),
-      address: text(data.residentialAddress),
+      photoBase64: photoOrNull(pick(data, 'image', 'photo', 'base64Image')),
+      gender: pick(data, 'gender'),
+      stateOfOrigin: pick(data, 'stateOfOrigin', 'state_of_origin'),
+      lgaOfOrigin: pick(data, 'lgaOfOrigin', 'lga_of_origin'),
+      stateOfResidence: pick(data, 'stateOfResidence', 'state_of_residence'),
+      lgaOfResidence: pick(data, 'lgaOfResidence', 'lga_of_residence'),
+      maritalStatus: pick(data, 'maritalStatus', 'marital_status'),
+      address: pick(data, 'residentialAddress', 'residential_address'),
       city: null,
     };
   }
 
   async lookupNin(nin: string): Promise<IdentityLookupResult> {
-    // DOC: v3/kyc/nigeria/nin
+    // DOC: v3/kyc/nigeria/nin. The live answer uses NIMC's lowercase names (firstname, surname,
+    // birthdate, telephoneno, photo, residence_*), confirmed on Camco's production in Dec 2026.
+    // The camelCase names from the docs are kept as fallbacks.
     const data = await this.post('/api/onboarding/nigeria_kyc/nin/', {
       identification_number: nin,
     });
-    if (!text(data.firstName) && !text(data.lastName))
-      throw new IdentityNotFoundError();
+    const firstName = pick(data, 'firstname', 'firstName', 'first_name');
+    const lastName = pick(data, 'surname', 'lastName', 'last_name');
+    this.requireName(data, firstName, lastName);
     return {
-      firstName: text(data.firstName) ?? '',
-      lastName: text(data.lastName) ?? '',
-      dateOfBirth: toIsoDate(data.dateOfBirth),
-      phoneNumber: text(data.telephoneNo),
-      photoBase64: photoOrNull(data.image ?? data.photo),
-      gender: text(data.gender),
-      stateOfOrigin: text(data.birthState),
-      lgaOfOrigin: text(data.birthLga),
-      stateOfResidence: text(data.residenceState),
-      lgaOfResidence: text(data.residenceLga),
-      maritalStatus: text(data.maritalStatus),
-      address: text(data.residenceAddress),
-      city: text(data.residenceTown) ?? text(data.residenceLga),
+      firstName: firstName ?? '',
+      lastName: lastName ?? '',
+      dateOfBirth: toIsoDate(pick(data, 'birthdate', 'dateOfBirth', 'date_of_birth')),
+      phoneNumber: pick(data, 'telephoneno', 'telephoneNo', 'phone'),
+      photoBase64: photoOrNull(pick(data, 'photo', 'image')),
+      gender: pick(data, 'gender'),
+      stateOfOrigin: pick(data, 'self_origin_state', 'birthstate', 'birthState'),
+      lgaOfOrigin: pick(data, 'self_origin_lga', 'birthlga', 'birthLga'),
+      stateOfResidence: pick(data, 'residence_state', 'residenceState'),
+      lgaOfResidence: pick(data, 'residence_lga', 'residenceLga'),
+      maritalStatus: pick(data, 'maritalstatus', 'maritalStatus'),
+      address: pick(data, 'residence_address', 'residenceAddress'),
+      city: pick(data, 'residence_town', 'residenceTown', 'residence_lga', 'residenceLga'),
     };
   }
 }

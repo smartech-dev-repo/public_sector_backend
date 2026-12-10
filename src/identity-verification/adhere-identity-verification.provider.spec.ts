@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AdhereIdentityVerificationProvider } from './adhere-identity-verification.provider';
 import {
@@ -20,12 +21,16 @@ describe('AdhereIdentityVerificationProvider', () => {
   let provider: AdhereIdentityVerificationProvider;
 
   beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     fetchMock = jest.fn();
     global.fetch = fetchMock as unknown as typeof fetch;
     provider = new AdhereIdentityVerificationProvider(
       fakeConfig({ ADHERE_SECRET_KEY: 'sk-test' }),
     );
   });
+
+  afterEach(() => jest.restoreAllMocks());
 
   const reasonOf = (promise: Promise<unknown>) =>
     promise.then(
@@ -88,7 +93,63 @@ describe('AdhereIdentityVerificationProvider', () => {
     });
   });
 
-  it('POSTs the NIN as identification_number and maps photo and address', async () => {
+  // The field names Adhere's live NIN lookup returns (seen on Camco's production, Dec 2026).
+  // Values are invented.
+  const liveNinRecord = {
+    nin: '12345678901', vnin: '', email: 'ada@example.com', photo: 'QkFTRTY0', title: 'mrs',
+    gender: 'f', surname: 'OKAFOR', firstname: 'ADA', middlename: 'CHI', birthdate: '01-02-1990',
+    telephoneno: '08099999999', birthstate: 'Lagos', birthlga: 'Ikeja',
+    self_origin_state: 'Anambra', self_origin_lga: 'Awka South',
+    residence_state: 'Lagos', residence_lga: 'Eti-Osa', residence_address: '1 Test Street',
+    maritalstatus: 'married',
+  };
+
+  it('maps the lowercase NIN fields Adhere actually returns', async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, { status: 'success', message: 'NIN details retrieved successfully', data: liveNinRecord }),
+    );
+    await expect(provider.lookupNin('12345678901')).resolves.toEqual({
+      firstName: 'ADA',
+      lastName: 'OKAFOR',
+      dateOfBirth: '1990-02-01',
+      phoneNumber: '08099999999',
+      photoBase64: 'QkFTRTY0',
+      gender: 'f',
+      stateOfOrigin: 'Anambra',
+      lgaOfOrigin: 'Awka South',
+      stateOfResidence: 'Lagos',
+      lgaOfResidence: 'Eti-Osa',
+      maritalStatus: 'married',
+      address: '1 Test Street',
+      city: 'Eti-Osa',
+    });
+  });
+
+  it('logs one line per call without the key, the number or personal data', async () => {
+    const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    try {
+      fetchMock.mockResolvedValueOnce(
+        answer(400, { status: 'failed', message: 'NIN 12345678901 is invalid' }),
+      );
+      await provider.lookupNin('12345678901').catch(() => undefined);
+      fetchMock.mockResolvedValueOnce(answer(200, { status: 'success', message: 'ok', data: liveNinRecord }));
+      await provider.lookupNin('12345678901');
+
+      const lines = logSpy.mock.calls.map((call) => String(call[0]));
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toMatch(
+        /^\[identity\]\[adhere\] POST \/api\/onboarding\/nigeria_kyc\/nin\/ -> 400 status="failed" \d+ms message="NIN \[number\] is invalid"$/,
+      );
+      expect(lines[1]).toMatch(/-> 200 status="success"/);
+      const all = lines.join('\n');
+      for (const secret of ['sk-test', '12345678901', 'OKAFOR', 'QkFTRTY0', '08099999999'])
+        expect(all).not.toContain(secret);
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('still reads the camelCase NIN shape from the docs', async () => {
     fetchMock.mockResolvedValue(
       answer(200, {
         status: 'success',
@@ -160,9 +221,10 @@ describe('AdhereIdentityVerificationProvider', () => {
       'not-found',
     ],
     [
+      // A changed answer shape, not a wrong number: admins are alerted, the person isn't blamed.
       '200 with no name',
       answer(200, { status: 'success', data: { firstName: '', lastName: '' } }),
-      'not-found',
+      'bad-response',
     ],
     [
       '400 empty wallet',
