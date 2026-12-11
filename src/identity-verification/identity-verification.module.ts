@@ -6,6 +6,7 @@ import { DojahIdentityVerificationProvider } from './dojah-identity-verification
 import { AdhereIdentityVerificationProvider } from './adhere-identity-verification.provider';
 import { IDENTITY_VERIFICATION_PROVIDERS } from './identity-verification-provider.interface';
 import { AuditModule } from '../audit/audit.module';
+import { IdentityLookupRecordStore } from './identity-lookup-record.store';
 
 /** IDENTITY_VERIFICATION_PROVIDER values. Anything else (or unset) is the mock. */
 const REAL_PROVIDERS = ['dojah', 'adhere'] as const;
@@ -14,6 +15,7 @@ const REAL_PROVIDERS = ['dojah', 'adhere'] as const;
   imports: [AuditModule],
   providers: [
     IdentityVerificationService,
+    IdentityLookupRecordStore,
     MockIdentityVerificationProvider,
     DojahIdentityVerificationProvider,
     AdhereIdentityVerificationProvider,

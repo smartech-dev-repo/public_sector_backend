@@ -13,6 +13,7 @@ import {
   IdentityVerificationProvider,
 } from './identity-verification-provider.interface';
 import { IdentityNotFoundError, IdentityProviderUnavailableError } from './identity-lookup-errors';
+import { IdentityLookupKind, IdentityLookupRecordStore, hashIdentityNumber } from './identity-lookup-record.store';
 
 /** Recorded (and emailed to the alert recipients) when the provider can't answer a lookup. */
 export const IDENTITY_PROVIDER_FAILED_ACTION = 'identity.provider_failed';
@@ -21,8 +22,6 @@ export const IDENTITY_PROVIDER_FAILED_ACTION = 'identity.provider_failed';
 export const IDENTITY_UNAVAILABLE_MESSAGE =
   "Identity verification can't be completed right now. Please try again later.";
 
-type LookupKind = 'BVN' | 'NIN';
-
 /**
  * BVN and NIN lookups through the one provider chosen by IDENTITY_VERIFICATION_PROVIDER.
  *
@@ -30,6 +29,10 @@ type LookupKind = 'BVN' | 'NIN';
  * neutral "try again later" (503), and the failure is recorded so the alert recipients are
  * emailed (at most once per provider every 30 minutes; see AuditAlertService). A number the
  * provider has no record of is the caller's to fix (422).
+ *
+ * A successful answer from a real provider is stored and reused for 90 days (see
+ * IdentityLookupRecordStore), and two identical lookups running at once share one provider call,
+ * so a number is normally paid for once. The mock provider's answers are never stored or reused.
  */
 @Injectable()
 export class IdentityVerificationService {
@@ -38,21 +41,52 @@ export class IdentityVerificationService {
   constructor(
     @Inject(IDENTITY_VERIFICATION_PROVIDERS) private readonly providers: IdentityVerificationProvider[],
     private readonly auditLogService: AuditLogService,
+    private readonly records: IdentityLookupRecordStore,
   ) {}
 
+  /** Provider calls under way, by kind and number hash: a second identical lookup waits for the first. */
+  private readonly inFlight = new Map<string, Promise<IdentityLookupResult>>();
+
   lookupBvn(bvn: string): Promise<IdentityLookupResult> {
-    return this.lookup('BVN', (provider) => provider.lookupBvn(bvn));
+    return this.lookup('BVN', bvn, (provider) => provider.lookupBvn(bvn));
   }
 
   lookupNin(nin: string): Promise<IdentityLookupResult> {
-    return this.lookup('NIN', (provider) => provider.lookupNin(nin));
+    return this.lookup('NIN', nin, (provider) => provider.lookupNin(nin));
   }
 
   private async lookup(
-    kind: LookupKind,
+    kind: IdentityLookupKind,
+    number: string,
     run: (provider: IdentityVerificationProvider) => Promise<IdentityLookupResult>,
   ): Promise<IdentityLookupResult> {
     const provider = this.providers[0];
+    if (provider.name === 'mock') return this.ask(kind, provider, run);
+
+    const stored = await this.records.find(kind, number);
+    if (stored) return stored;
+
+    const key = `${kind}:${hashIdentityNumber(number)}`;
+    let pending = this.inFlight.get(key);
+    if (!pending) {
+      pending = run(provider)
+        .then(async (result) => {
+          await this.records.save(kind, number, provider.name, result);
+          return result;
+        })
+        .finally(() => this.inFlight.delete(key));
+      this.inFlight.set(key, pending);
+    }
+    const call = pending;
+    return this.ask(kind, provider, () => call);
+  }
+
+  /** Runs the provider call and turns its failures into what the caller sees (422 or 503). */
+  private async ask(
+    kind: IdentityLookupKind,
+    provider: IdentityVerificationProvider,
+    run: (provider: IdentityVerificationProvider) => Promise<IdentityLookupResult>,
+  ): Promise<IdentityLookupResult> {
     try {
       return await run(provider);
     } catch (error) {

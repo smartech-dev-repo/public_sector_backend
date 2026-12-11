@@ -53,4 +53,45 @@ describe('outboundFetch', () => {
       outboundFetch(`${base}/slow`, { timeoutMs: 100 }),
     ).rejects.toThrow(/abort|timeout/i);
   });
+  describe('connect-timeout retry', () => {
+    const realFetch = global.fetch;
+    const connectTimeout = () =>
+      Object.assign(new TypeError('fetch failed'), { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } });
+    afterEach(() => {
+      global.fetch = realFetch;
+    });
+
+    it('tries again when the connection could not be opened, then returns the answer', async () => {
+      const fake = jest
+        .fn()
+        .mockRejectedValueOnce(connectTimeout())
+        .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+      global.fetch = fake;
+      const res = await outboundFetch('https://provider.example/x', {
+        method: 'POST',
+        retryConnectTimeouts: true,
+        timeoutMs: 60_000,
+      });
+      expect(res.status).toBe(200);
+      expect(fake).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not retry unless asked', async () => {
+      const fake = jest.fn().mockRejectedValueOnce(connectTimeout());
+      global.fetch = fake;
+      await expect(outboundFetch('https://provider.example/x', { timeoutMs: 60_000 })).rejects.toThrow('fetch failed');
+      expect(fake).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not retry other network errors: the request may have reached the provider', async () => {
+      const fake = jest
+        .fn()
+        .mockRejectedValueOnce(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }));
+      global.fetch = fake;
+      await expect(
+        outboundFetch('https://provider.example/x', { retryConnectTimeouts: true, timeoutMs: 60_000 }),
+      ).rejects.toThrow('fetch failed');
+      expect(fake).toHaveBeenCalledTimes(1);
+    });
+  });
 });

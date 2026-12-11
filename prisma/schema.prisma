@@ -248,6 +248,31 @@ model ClientLoginPin {
   updatedAt      DateTime   @updatedAt
 }
 
+/// The last successful BVN/NIN answer from the identity provider, reused instead of calling it
+/// again until `expiresAt` (IDENTITY_LOOKUP_RECORD_DAYS after `fetchedAt`, 90 by default). Adhere
+/// can take ~50 s on a number it hasn't seen and charges every call. The number itself is never
+/// stored here: rows are found by `identityHash` (sha256 of the number). Failed lookups and mock
+/// answers are never stored.
+model IdentityLookupRecord {
+  id           String    @id @default(uuid())
+  /// BVN or NIN
+  lookupType   String
+  identityHash String    @db.Char(64)
+  /// The provider that answered (adhere, dojah).
+  provider     String
+  /// IdentityLookupResult, ID photo included.
+  result       Json
+  fetchedAt    DateTime
+  expiresAt    DateTime
+  lastUsedAt   DateTime?
+  /// Times the stored answer was served instead of calling the provider.
+  reuseCount   Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([lookupType, identityHash])
+}
+
 enum OtpPurpose {
   CLIENT_LOGIN
 }

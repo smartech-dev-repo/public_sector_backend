@@ -5,6 +5,7 @@ import {
   IdentityVerificationProvider,
 } from './identity-verification-provider.interface';
 import {
+  IDENTITY_LOOKUP_TIMEOUT_MS,
   IdentityNotFoundError,
   IdentityProviderUnavailableError,
   networkFailure,
@@ -40,7 +41,9 @@ const loggable = (value: unknown): string | null =>
  * Adhere (SmartComply) BVN and NIN lookups. Same calls as Camco and smartech-saas use:
  * POST a JSON body to a path ending in a slash, `x-access-token: <secret key>`.
  *
- * Adhere has no sandbox and charges every call, so nothing here retries. Its BVN lookup
+ * Adhere has no sandbox and charges every call, so a call is retried only when the connection
+ * couldn't be opened (nothing was sent). Successful answers are stored and reused for 90 days
+ * (IdentityLookupRecordStore), so a number is normally charged once. Its BVN lookup
  * documents no photo; one is used when the answer happens to carry it, and otherwise the
  * face match falls back to the NIN photo.
  */
@@ -93,6 +96,8 @@ export class AdhereIdentityVerificationProvider implements IdentityVerificationP
           Accept: 'application/json',
         },
         body: JSON.stringify(body),
+        timeoutMs: IDENTITY_LOOKUP_TIMEOUT_MS,
+        retryConnectTimeouts: true,
       });
     } catch (error) {
       const failure = networkFailure(error);
@@ -184,9 +189,10 @@ export class AdhereIdentityVerificationProvider implements IdentityVerificationP
   }
 
   async lookupNin(nin: string): Promise<IdentityLookupResult> {
-    // DOC: v3/kyc/nigeria/nin. The live answer uses NIMC's lowercase names (firstname, surname,
-    // birthdate, telephoneno, photo, residence_*), confirmed on Camco's production in Dec 2026.
-    // The camelCase names from the docs are kept as fallbacks.
+    // DOC: v3/kyc/nigeria/nin. Adhere has answered in two shapes, both read here: NIMC's
+    // lowercase names (firstname, surname, birthdate dd-mm-yyyy, telephoneno, photo, residence_*),
+    // and, on Camco's production on 11 Dec 2026, camelCase (firstName, lastName, dateOfBirth,
+    // telephoneNo, phone, photo, residenceAddress, state, city).
     const data = await this.post('/api/onboarding/nigeria_kyc/nin/', {
       nin,
     });
@@ -202,11 +208,11 @@ export class AdhereIdentityVerificationProvider implements IdentityVerificationP
       gender: pick(data, 'gender'),
       stateOfOrigin: pick(data, 'self_origin_state', 'birthstate', 'birthState'),
       lgaOfOrigin: pick(data, 'self_origin_lga', 'birthlga', 'birthLga'),
-      stateOfResidence: pick(data, 'residence_state', 'residenceState'),
+      stateOfResidence: pick(data, 'residence_state', 'residenceState', 'state'),
       lgaOfResidence: pick(data, 'residence_lga', 'residenceLga'),
       maritalStatus: pick(data, 'maritalstatus', 'maritalStatus'),
       address: pick(data, 'residence_address', 'residenceAddress'),
-      city: pick(data, 'residence_town', 'residenceTown', 'residence_lga', 'residenceLga'),
+      city: pick(data, 'residence_town', 'residenceTown', 'city', 'residence_lga', 'residenceLga'),
     };
   }
 }
