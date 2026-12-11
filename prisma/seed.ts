@@ -54,6 +54,9 @@ const BOOTSTRAP_PERMISSIONS: Array<{ key: string; description: string }> = [
   { key: 'agents:recruitment:read', description: 'View in-progress and completed agent recruitment applications' },
   { key: 'agents:recruitment:analytics:read', description: 'View agent recruitment funnel analytics' },
   { key: 'agents:recruitment:manage', description: 'Delete an abandoned agent recruitment application' },
+  { key: 'client-pins:read', description: 'Search IPPIS clients and see who has a login PIN set up' },
+  { key: 'client-pins:manage', description: 'Request a client login PIN (skipping onboarding), request a PIN change or re-enable, and disable a PIN' },
+  { key: 'approvals:client-pins', description: 'Approve client login PIN set-ups, PIN changes and re-enables' },
 ];
 
 async function main() {

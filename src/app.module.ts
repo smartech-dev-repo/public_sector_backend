@@ -42,6 +42,7 @@ import { ReconciliationModule } from './reconciliation/reconciliation.module';
 import { AdminCatalogModule } from './admin-catalog/admin-catalog.module';
 import { ErrorTrackingModule } from './error-tracking/error-tracking.module';
 import { HealthModule } from './health/health.module';
+import { ClientLoginPinModule } from './client-login-pin/client-login-pin.module';
 
 @Module({
   imports: [
@@ -121,6 +122,7 @@ import { HealthModule } from './health/health.module';
     ManagementFeesModule,
     AlertRecipientsModule,
     ApprovalsModule,
+    ClientLoginPinModule,
     SectorsModule,
     NotificationsModule,
     LoanSettingsModule,
