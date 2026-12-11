@@ -173,7 +173,7 @@ describe('AdhereIdentityVerificationProvider', () => {
       'https://adhere-api.smartcomply.com/api/onboarding/nigeria_kyc/nin/',
     );
     expect(fetchMock.mock.calls[0][1].body).toBe(
-      JSON.stringify({ identification_number: '12345678901' }),
+      JSON.stringify({ nin: '12345678901' }),
     );
     expect(result).toMatchObject({
       photoBase64: 'TklO',
