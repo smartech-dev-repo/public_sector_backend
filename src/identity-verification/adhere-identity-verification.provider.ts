@@ -188,7 +188,7 @@ export class AdhereIdentityVerificationProvider implements IdentityVerificationP
     // birthdate, telephoneno, photo, residence_*), confirmed on Camco's production in Dec 2026.
     // The camelCase names from the docs are kept as fallbacks.
     const data = await this.post('/api/onboarding/nigeria_kyc/nin/', {
-      identification_number: nin,
+      nin,
     });
     const firstName = pick(data, 'firstname', 'firstName', 'first_name');
     const lastName = pick(data, 'surname', 'lastName', 'last_name');
