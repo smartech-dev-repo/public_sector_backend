@@ -285,6 +285,18 @@
     {
       "key": "deduction_id",
       "value": ""
+    },
+    {
+      "key": "pin_ippis_record_id",
+      "value": ""
+    },
+    {
+      "key": "pin_client_id",
+      "value": ""
+    },
+    {
+      "key": "client_login_pin",
+      "value": "284917"
     }
   ],
   "item": [
@@ -17845,6 +17857,2184 @@
                   ],
                   "cookie": [],
                   "body": "{\n  \"statusCode\": 403,\n  \"message\": \"Insufficient permissions\",\n  \"error\": \"Forbidden\"\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Client Login PIN",
+          "description": "Configuration → Client PIN login: set up a login PIN for an IPPIS client (skipping onboarding), change, disable or re-enable it. Set-up, change and re-enable go through Approvals (`approvals:client-pins`).",
+          "item": [
+            {
+              "name": "GET /admin/client-login-pins/ippis-search - Success",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/ippis-search?q={{test_ippis_staff_id}}&page=1&limit=25",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "ippis-search"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "{{test_ippis_staff_id}}"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "25"
+                    }
+                  ]
+                },
+                "description": "Search IPPIS records by name, IPPIS number or phone (q, at least 2 characters; paginated). Each row shows the client already on the record (null when none yet, or when the client is assigned to another admin outside your record scope), their login PIN state (never the PIN or its hash), any open approval, and `blockedReason` when a PIN can't be set up (no valid phone, phone used by a client on another IPPIS record, client outside your scope). Saves the first row's `ippisRecordId` as `pin_ippis_record_id`. Requires `client-pins:read`."
+              },
+              "response": [
+                {
+                  "name": "OK (200)",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/ippis-search?q={{test_ippis_staff_id}}&page=1&limit=25",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "ippis-search"
+                      ],
+                      "query": [
+                        {
+                          "key": "q",
+                          "value": "{{test_ippis_staff_id}}"
+                        },
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "25"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"data\": [\n    {\n      \"ippisRecordId\": \"5f0e8a4c-1b2d-4e3f-9a8b-7c6d5e4f3a21\",\n      \"staffId\": \"IPP123456\",\n      \"employeeName\": \"IBRAHIM SULEIMAN\",\n      \"agency\": \"Federal Ministry of Works\",\n      \"employeeStatus\": \"ACTIVE\",\n      \"phone\": \"+2348031234567\",\n      \"client\": null,\n      \"loginPin\": null,\n      \"pendingApproval\": null,\n      \"blockedReason\": null\n    }\n  ],\n  \"meta\": {\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 25,\n    \"totalPages\": 1\n  }\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test('Has rows', () => pm.expect(body.data).to.be.an('array'));",
+                      "if (body.data.length) pm.collectionVariables.set('pin_ippis_record_id', body.data[0].ippisRecordId);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /admin/client-login-pins/ippis-search - Validation error (400)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/ippis-search?q=a",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "ippis-search"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "a"
+                    }
+                  ]
+                },
+                "description": "`q` is required and must be at least 2 characters."
+              },
+              "response": [
+                {
+                  "name": "Bad Request (400)",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/ippis-search?q=a",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "ippis-search"
+                      ],
+                      "query": [
+                        {
+                          "key": "q",
+                          "value": "a"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 400,\n  \"message\": [\n    \"Type at least 2 characters to search\"\n  ],\n  \"error\": \"Bad Request\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /admin/client-login-pins/ippis-search - Missing permission (403)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/ippis-search?q=IPP",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "ippis-search"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "IPP"
+                    }
+                  ]
+                },
+                "description": "Without `client-pins:read`."
+              },
+              "response": [
+                {
+                  "name": "Forbidden (403)",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/ippis-search?q=IPP",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "ippis-search"
+                      ],
+                      "query": [
+                        {
+                          "key": "q",
+                          "value": "IPP"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 403,\n  \"message\": \"Forbidden resource\",\n  \"error\": \"Forbidden\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins - Success (sent for approval)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins"
+                  ]
+                },
+                "description": "Ask for a login PIN for the client on this IPPIS record. Nothing changes until a second admin with `approvals:client-pins` approves it in Approvals. On approval: the client is created from the IPPIS phone if needed, every onboarding step is skipped (onboarding COMPLETED, `onboardingBypassedAt` set; no BVN/NIN check, no face match), the client becomes VERIFIED (can request loans), and the PIN is switched on: the client then signs in with phone + PIN and no SMS code is sent. The PIN (6 digits, not one digit repeated or a straight run like 123456) is hashed before it is stored in the approval request. Requires `client-pins:manage`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ippisRecordId\": \"{{pin_ippis_record_id}}\",\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "OK (200)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"ippisRecordId\": \"{{pin_ippis_record_id}}\",\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"pendingApproval\": true,\n  \"approvalId\": \"9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f\",\n  \"status\": \"PENDING\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Pending approval', () => pm.expect(pm.response.json().pendingApproval).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins - Guessable PIN (400)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins"
+                  ]
+                },
+                "description": "A PIN that is one digit repeated or a straight run (123456, 654321) is refused.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ippisRecordId\": \"{{pin_ippis_record_id}}\",\n  \"pin\": \"123456\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Bad Request (400)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"ippisRecordId\": \"{{pin_ippis_record_id}}\",\n  \"pin\": \"123456\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 400,\n  \"message\": \"Choose a PIN that is harder to guess: not one digit repeated or a straight run such as 123456\",\n  \"error\": \"Bad Request\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins - Validation error (400)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins"
+                  ]
+                },
+                "description": "`ippisRecordId` must be a UUID and `pin` exactly 6 digits.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ippisRecordId\": \"x\",\n  \"pin\": \"12\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Bad Request (400)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"ippisRecordId\": \"x\",\n  \"pin\": \"12\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 400,\n  \"message\": [\n    \"ippisRecordId must be a UUID\",\n    \"The PIN must be exactly 6 digits\"\n  ],\n  \"error\": \"Bad Request\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins - Client already has a PIN (409)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins"
+                  ]
+                },
+                "description": "Use change-pin or enable instead. Also 409 when the phone belongs to a client onboarded on another IPPIS record, or a set-up for this record is already waiting for approval.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ippisRecordId\": \"{{pin_ippis_record_id}}\",\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Conflict (409)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"ippisRecordId\": \"{{pin_ippis_record_id}}\",\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Conflict",
+                  "code": 409,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 409,\n  \"message\": \"This client already has a login PIN. Change it instead.\",\n  \"error\": \"Conflict\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins - No valid phone on the IPPIS record (422)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins"
+                  ]
+                },
+                "description": "The IPPIS record's phone can't be read as a Nigerian mobile.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ippisRecordId\": \"{{pin_ippis_record_id}}\",\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Unprocessable Entity (422)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"ippisRecordId\": \"{{pin_ippis_record_id}}\",\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Unprocessable Entity",
+                  "code": 422,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 422,\n  \"message\": \"This IPPIS record has no valid phone number. Correct it in the broadsheet first.\",\n  \"error\": \"Unprocessable Entity\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins - Missing permission (403)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins"
+                  ]
+                },
+                "description": "Without `client-pins:manage`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ippisRecordId\": \"{{pin_ippis_record_id}}\",\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Forbidden (403)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"ippisRecordId\": \"{{pin_ippis_record_id}}\",\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 403,\n  \"message\": \"Forbidden resource\",\n  \"error\": \"Forbidden\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /admin/client-login-pins - Success",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins?status=enabled&page=1&limit=25",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "enabled"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "25"
+                    }
+                  ]
+                },
+                "description": "Clients with a login PIN, newest PIN first, within your record scope. Filters: `status` (enabled | disabled), `q` (name, IPPIS number or phone). Saves the first row's `clientId` as `pin_client_id`. Requires `client-pins:read`."
+              },
+              "response": [
+                {
+                  "name": "OK (200)",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins?status=enabled&page=1&limit=25",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins"
+                      ],
+                      "query": [
+                        {
+                          "key": "status",
+                          "value": "enabled"
+                        },
+                        {
+                          "key": "page",
+                          "value": "1"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "25"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"data\": [\n    {\n      \"clientId\": \"3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b\",\n      \"phone\": \"+2348031234567\",\n      \"clientStatus\": \"VERIFIED\",\n      \"employeeName\": \"IBRAHIM SULEIMAN\",\n      \"agency\": \"Federal Ministry of Works\",\n      \"staffId\": \"IPP123456\",\n      \"ippisRecordId\": \"5f0e8a4c-1b2d-4e3f-9a8b-7c6d5e4f3a21\",\n      \"onboardingBypassed\": true,\n      \"loginPin\": {\n        \"enabled\": true,\n        \"pinSetAt\": \"2026-12-11T09:30:00.000Z\",\n        \"lockedUntil\": null,\n        \"lastUsedAt\": null,\n        \"disabledAt\": null,\n        \"disabledReason\": null,\n        \"requestedBy\": {\n          \"id\": \"a1b2c3d4-0000-4000-8000-000000000001\",\n          \"fullName\": \"Amina Bello\"\n        },\n        \"approvedBy\": {\n          \"id\": \"a1b2c3d4-0000-4000-8000-000000000002\",\n          \"fullName\": \"Tunde Ade\"\n        },\n        \"disabledBy\": null\n      },\n      \"pendingApproval\": null\n    }\n  ],\n  \"meta\": {\n    \"total\": 1,\n    \"page\": 1,\n    \"limit\": 25,\n    \"totalPages\": 1\n  }\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "if (body.data.length) pm.collectionVariables.set('pin_client_id', body.data[0].clientId);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /admin/client-login-pins - Validation error (400)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins?status=on",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "on"
+                    }
+                  ]
+                },
+                "description": "`status` must be enabled or disabled."
+              },
+              "response": [
+                {
+                  "name": "Bad Request (400)",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins?status=on",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins"
+                      ],
+                      "query": [
+                        {
+                          "key": "status",
+                          "value": "on"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 400,\n  \"message\": [\n    \"status must be one of the following values: enabled, disabled\"\n  ],\n  \"error\": \"Bad Request\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /admin/client-login-pins - Missing permission (403)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins"
+                  ]
+                },
+                "description": "Without `client-pins:read`."
+              },
+              "response": [
+                {
+                  "name": "Forbidden (403)",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins"
+                      ]
+                    }
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 403,\n  \"message\": \"Forbidden resource\",\n  \"error\": \"Forbidden\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins/:clientId/change-pin - Success (sent for approval)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/change-pin",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "{{pin_client_id}}",
+                    "change-pin"
+                  ]
+                },
+                "description": "Ask for a new PIN. On approval the new PIN replaces the old one, the wrong-PIN count and any lock are cleared, and the client is signed out everywhere. An enabled or disabled PIN keeps its state. Requires `client-pins:manage`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "OK (200)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/change-pin",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "{{pin_client_id}}",
+                        "change-pin"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"pendingApproval\": true,\n  \"approvalId\": \"9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f\",\n  \"status\": \"PENDING\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins/:clientId/change-pin - Validation error (400)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/change-pin",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "{{pin_client_id}}",
+                    "change-pin"
+                  ]
+                },
+                "description": "`pin` must be exactly 6 digits.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pin\": \"12a\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Bad Request (400)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/change-pin",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "{{pin_client_id}}",
+                        "change-pin"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"pin\": \"12a\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 400,\n  \"message\": [\n    \"The PIN must be exactly 6 digits\"\n  ],\n  \"error\": \"Bad Request\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins/:clientId/change-pin - No PIN (404)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/change-pin",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "{{pin_client_id}}",
+                    "change-pin"
+                  ]
+                },
+                "description": "The client has no login PIN (or is outside your record scope).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Not Found (404)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/change-pin",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "{{pin_client_id}}",
+                        "change-pin"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Not Found",
+                  "code": 404,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 404,\n  \"message\": \"This client has no login PIN\",\n  \"error\": \"Not Found\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins/:clientId/change-pin - Missing permission (403)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/change-pin",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "{{pin_client_id}}",
+                    "change-pin"
+                  ]
+                },
+                "description": "Without `client-pins:manage`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Forbidden (403)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/change-pin",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "{{pin_client_id}}",
+                        "change-pin"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 403,\n  \"message\": \"Forbidden resource\",\n  \"error\": \"Forbidden\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins/:clientId/disable - Success",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/disable",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "{{pin_client_id}}",
+                    "disable"
+                  ]
+                },
+                "description": "Switch the PIN off at once (no approval: it only takes access away). The client is signed out everywhere and goes back to SMS code sign-in; their onboarding stays completed. Recorded as `client.login_pin.disabled` with the reason. Requires `client-pins:manage`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Client reported a lost phone\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "OK (200)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/disable",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "{{pin_client_id}}",
+                        "disable"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Client reported a lost phone\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"enabled\": false\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Disabled', () => pm.expect(pm.response.json().enabled).to.eql(false));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins/:clientId/disable - Validation error (400)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/disable",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "{{pin_client_id}}",
+                    "disable"
+                  ]
+                },
+                "description": "`reason` is required, 3-500 characters.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Bad Request (400)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/disable",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "{{pin_client_id}}",
+                        "disable"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"x\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 400,\n  \"message\": [\n    \"reason must be longer than or equal to 3 characters\"\n  ],\n  \"error\": \"Bad Request\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins/:clientId/disable - Already disabled (409)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/disable",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "{{pin_client_id}}",
+                    "disable"
+                  ]
+                },
+                "description": "The PIN is already off.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Client reported a lost phone\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Conflict (409)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/disable",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "{{pin_client_id}}",
+                        "disable"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Client reported a lost phone\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Conflict",
+                  "code": 409,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 409,\n  \"message\": \"This login PIN is already disabled\",\n  \"error\": \"Conflict\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins/:clientId/disable - Missing permission (403)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/disable",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "{{pin_client_id}}",
+                    "disable"
+                  ]
+                },
+                "description": "Without `client-pins:manage`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Client reported a lost phone\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Forbidden (403)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/disable",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "{{pin_client_id}}",
+                        "disable"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reason\": \"Client reported a lost phone\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 403,\n  \"message\": \"Forbidden resource\",\n  \"error\": \"Forbidden\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins/:clientId/enable - Success (sent for approval)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/enable",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "{{pin_client_id}}",
+                    "enable"
+                  ]
+                },
+                "description": "Ask to switch a disabled PIN back on, with the same PIN. On approval SMS code sign-in stops again for this client. Requires `client-pins:manage`."
+              },
+              "response": [
+                {
+                  "name": "OK (200)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/enable",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "{{pin_client_id}}",
+                        "enable"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"pendingApproval\": true,\n  \"approvalId\": \"9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f\",\n  \"status\": \"PENDING\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins/:clientId/enable - Already enabled (409)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/enable",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "{{pin_client_id}}",
+                    "enable"
+                  ]
+                },
+                "description": "The PIN is already on."
+              },
+              "response": [
+                {
+                  "name": "Conflict (409)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/enable",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "{{pin_client_id}}",
+                        "enable"
+                      ]
+                    }
+                  },
+                  "status": "Conflict",
+                  "code": 409,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 409,\n  \"message\": \"This login PIN is already enabled\",\n  \"error\": \"Conflict\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /admin/client-login-pins/:clientId/enable - Missing permission (403)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{admin_access_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/enable",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "client-login-pins",
+                    "{{pin_client_id}}",
+                    "enable"
+                  ]
+                },
+                "description": "Without `client-pins:manage`."
+              },
+              "response": [
+                {
+                  "name": "Forbidden (403)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_access_token}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/client-login-pins/{{pin_client_id}}/enable",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "client-login-pins",
+                        "{{pin_client_id}}",
+                        "enable"
+                      ]
+                    }
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 403,\n  \"message\": \"Forbidden resource\",\n  \"error\": \"Forbidden\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
                 }
               ]
             }
@@ -42728,7 +44918,7 @@
                     "request"
                   ]
                 },
-                "description": "The mock ConsoleOtpProvider logs the 4-digit code (PHONE_OTP_LENGTH, default 4) to the running server's stdout (e.g. 'OTP for +234...: 1234') since there's no real SMS vendor wired in. Copy that code into client_otp_code before running the verify request. Response is normally just { sent: true }; when the server has ENABLE_MOCK_OTP=true, it additionally includes mockCode (the raw code, for local/dev/staging use only) — see the second saved example below."
+                "description": "The mock ConsoleOtpProvider logs the 4-digit code (PHONE_OTP_LENGTH, default 4) to the running server's stdout (e.g. 'OTP for +234...: 1234') since there's no real SMS vendor wired in. Copy that code into client_otp_code before running the verify request. Response is normally just { sent: true }; when the server has ENABLE_MOCK_OTP=true, it additionally includes mockCode (the raw code, for local/dev/staging use only) — see the second saved example below. Also returns loginMethod: \"OTP\"; a client with an enabled login PIN gets sent: false and loginMethod: \"PIN\" instead (no code sent) — see 'Client signs in with a PIN'."
               },
               "event": [
                 {
@@ -42780,7 +44970,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"sent\": true,\n  \"emailSent\": true\n}"
+                  "body": "{\n  \"sent\": true,\n  \"emailSent\": true,\n  \"loginMethod\": \"OTP\"\n}"
                 },
                 {
                   "name": "OK - dev mode (ENABLE_MOCK_OTP=true)",
@@ -42820,7 +45010,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"sent\": true,\n  \"emailSent\": true,\n  \"mockCode\": \"1234\"\n}"
+                  "body": "{\n  \"sent\": true,\n  \"emailSent\": true,\n  \"mockCode\": \"1234\",\n  \"loginMethod\": \"OTP\"\n}"
                 },
                 {
                   "name": "Conflict - email already in use (409)",
@@ -43737,6 +45927,556 @@
                   ],
                   "cookie": [],
                   "body": "{\n  \"statusCode\": 400,\n  \"message\": [\n    \"releaseToken should not be empty\",\n    \"releaseToken must be a string\"\n  ],\n  \"error\": \"Bad Request\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "POST /auth/client/otp/request - Client signs in with a PIN",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/client/otp/request",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "client",
+                    "otp",
+                    "request"
+                  ]
+                },
+                "description": "For a client whose login PIN is enabled, no SMS code is sent: the answer is `sent: false, loginMethod: \"PIN\"`, and the app asks for the PIN and calls pin/login. Every other client gets `loginMethod: \"OTP\"` alongside `sent: true`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"{{client_phone}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "OK (200)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/auth/client/otp/request",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "auth",
+                        "client",
+                        "otp",
+                        "request"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"phone\": \"{{client_phone}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"sent\": false,\n  \"emailSent\": false,\n  \"loginMethod\": \"PIN\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Asks for the PIN', () => pm.expect(pm.response.json().loginMethod).to.eql('PIN'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /auth/client/pin/login - Success",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/client/pin/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "client",
+                    "pin",
+                    "login"
+                  ]
+                },
+                "description": "Phone + 6-digit PIN, for a client an admin set a login PIN up for. Same tokens as otp/verify, and the same device binding (send the device headers the app sends on otp/verify). Throttled to 5 calls per 15 minutes; 5 wrong PINs in a row lock sign-in for 30 minutes.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"{{client_phone}}\",\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "OK (200)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/auth/client/pin/login",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "auth",
+                        "client",
+                        "pin",
+                        "login"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"phone\": \"{{client_phone}}\",\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"refreshToken\": \"b3f1c2d4e5...\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.collectionVariables.set('client_access_token', body.accessToken);",
+                      "pm.collectionVariables.set('client_refresh_token', body.refreshToken);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /auth/client/pin/login - Wrong phone number or PIN (401)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/client/pin/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "client",
+                    "pin",
+                    "login"
+                  ]
+                },
+                "description": "The same answer whether the phone is unknown, has no PIN, the PIN is disabled or the PIN is wrong.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"{{client_phone}}\",\n  \"pin\": \"902817\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Unauthorized (401)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/auth/client/pin/login",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "auth",
+                        "client",
+                        "pin",
+                        "login"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"phone\": \"{{client_phone}}\",\n  \"pin\": \"902817\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 401,\n  \"message\": \"Wrong phone number or PIN\",\n  \"error\": \"Unauthorized\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /auth/client/pin/login - Locked after wrong PINs (429)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/client/pin/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "client",
+                    "pin",
+                    "login"
+                  ]
+                },
+                "description": "After 5 wrong PINs in a row, even the right PIN is refused for 30 minutes.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"{{client_phone}}\",\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Too Many Requests (429)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/auth/client/pin/login",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "auth",
+                        "client",
+                        "pin",
+                        "login"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"phone\": \"{{client_phone}}\",\n  \"pin\": \"{{client_login_pin}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Too Many Requests",
+                  "code": 429,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 429,\n  \"message\": \"Too many wrong PINs. Try again in 30 minutes, or contact support.\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 429', () => pm.response.to.have.status(429));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /auth/client/pin/login - Validation error (400)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/client/pin/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "client",
+                    "pin",
+                    "login"
+                  ]
+                },
+                "description": "`phone` must be a Nigerian mobile and `pin` exactly 6 digits.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"{{client_phone}}\",\n  \"pin\": \"12\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Bad Request (400)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/auth/client/pin/login",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "auth",
+                        "client",
+                        "pin",
+                        "login"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"phone\": \"{{client_phone}}\",\n  \"pin\": \"12\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 400,\n  \"message\": [\n    \"The PIN must be exactly 6 digits\"\n  ],\n  \"error\": \"Bad Request\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /auth/client/otp/verify - PIN client (401)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/client/otp/verify",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "client",
+                    "otp",
+                    "verify"
+                  ]
+                },
+                "description": "A client whose login PIN is enabled can't sign in with an SMS code.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"{{client_phone}}\",\n  \"code\": \"{{client_otp_code}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "Unauthorized (401)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/auth/client/otp/verify",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "auth",
+                        "client",
+                        "otp",
+                        "verify"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"phone\": \"{{client_phone}}\",\n  \"code\": \"{{client_otp_code}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"statusCode\": 401,\n  \"message\": \"Sign in with your PIN\",\n  \"error\": \"Unauthorized\"\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
                 }
               ]
             }

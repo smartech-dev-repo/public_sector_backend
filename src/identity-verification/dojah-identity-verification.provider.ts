@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { IdentityLookupResult, IdentityVerificationProvider } from './identity-verification-provider.interface';
 import { outboundFetch } from '../common/outbound-fetch.util';
 import {
+  IDENTITY_LOOKUP_TIMEOUT_MS,
   IdentityNotFoundError,
   IdentityProviderUnavailableError,
   ProviderFailureReason,
@@ -67,7 +68,11 @@ export class DojahIdentityVerificationProvider implements IdentityVerificationPr
     }
     let response: Response;
     try {
-      response = await outboundFetch(`${this.baseUrl()}${path}`, { headers });
+      response = await outboundFetch(`${this.baseUrl()}${path}`, {
+        headers,
+        timeoutMs: IDENTITY_LOOKUP_TIMEOUT_MS,
+        retryConnectTimeouts: true,
+      });
     } catch (error) {
       throw networkFailure(error);
     }

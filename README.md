@@ -733,7 +733,16 @@ One provider is active, chosen by `IDENTITY_VERIFICATION_PROVIDER`:
   provider. An `identity.provider_failed` audit event records the provider, the check and a
   short reason (never the number), and the alert recipients get one "Service alert" email per
   provider per 30 minutes saying what to fix.
-- Adhere has no sandbox and charges every call, so lookups are never retried.
+- **Timeout and retries.** A lookup may take up to 60 s: Adhere can take ~50 s on a number it
+  hasn't seen before. A call is retried only when the connection couldn't be opened (nothing
+  was sent, so nothing was charged); any other failure is not retried. The apps wait 90 s on
+  the endpoints that run a lookup.
+- **Stored lookups.** Adhere has no sandbox and charges every call. A successful answer from a
+  real provider is stored in `IdentityLookupRecord` and reused for `IDENTITY_LOOKUP_RECORD_DAYS`
+  (default 90; `0` switches it off), so a person who retries or is onboarded again isn't
+  charged twice. Rows are found by a sha256 of the number, never the number itself. Failed
+  lookups and mock answers are never stored, and two identical lookups running at once share
+  one provider call. A storage failure never fails a lookup.
 
 The step order is `PHONE_VERIFIED` → `IPPIS_LINKED` → `IDENTITY_SUBMITTED`
 → `DOCUMENTS_SUBMITTED` → `FACE_MATCH_PENDING`/`COMPLETED`.

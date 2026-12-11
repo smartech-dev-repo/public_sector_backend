@@ -1,3 +1,4 @@
+import * as bcrypt from 'bcrypt';
 import { AuditLogService } from '../../audit/audit-log.service';
 import { ConflictException, UnauthorizedException, UnprocessableEntityException } from '@nestjs/common';
 import { ClientAuthService } from './client-auth.service';
@@ -12,6 +13,7 @@ describe('ClientAuthService', () => {
   let prisma: {
     client: { upsert: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
     ippisRecord: { findFirst: jest.Mock };
+    clientLoginPin: { update: jest.Mock };
   };
   let tokenService: TokenService;
   let sessionService: { createSession: jest.Mock };
@@ -27,6 +29,7 @@ describe('ClientAuthService', () => {
         update: jest.fn(),
       },
       ippisRecord: { findFirst: jest.fn().mockResolvedValue({ id: 'ippis-1' }) },
+      clientLoginPin: { update: jest.fn().mockResolvedValue({ failedAttempts: 1 }) },
     };
     tokenService = {
       signAccessToken: jest.fn().mockReturnValue('access-token'),
@@ -178,6 +181,71 @@ describe('ClientAuthService', () => {
       prisma.client.update.mockRejectedValue(new Error('db down'));
 
       await expect(service.verifyOtp('+2348000000000', '123456')).rejects.toThrow('db down');
+    });
+  });
+
+  describe('login PIN', () => {
+    const pinHash = bcrypt.hashSync('284917', 4);
+    const pinClient = (loginPin: Record<string, unknown> | null) => ({ id: 'client-1', email: null, loginPin });
+
+    it('sends no SMS code to a client with a PIN, and tells the app to ask for it', async () => {
+      prisma.client.findUnique.mockResolvedValue(pinClient({ enabled: true }));
+      await expect(service.requestOtp('+2348031234567')).resolves.toEqual({ emailSent: false, loginMethod: 'PIN' });
+      expect(otpService.request).not.toHaveBeenCalled();
+    });
+
+    it('still sends a code when the PIN is disabled', async () => {
+      prisma.client.findUnique.mockResolvedValue(pinClient({ enabled: false }));
+      otpService.request.mockResolvedValue({});
+      await expect(service.requestOtp('+2348031234567')).resolves.toMatchObject({ loginMethod: 'OTP' });
+      expect(otpService.request).toHaveBeenCalled();
+    });
+
+    it('refuses an SMS code sign-in while the PIN is on', async () => {
+      prisma.client.findUnique.mockResolvedValue(pinClient({ enabled: true }));
+      await expect(service.verifyOtp('+2348031234567', '1234')).rejects.toThrow('Sign in with your PIN');
+      expect(otpService.verify).not.toHaveBeenCalled();
+    });
+
+    it('signs in with the right PIN and clears the failure count', async () => {
+      prisma.client.findUnique.mockResolvedValue(pinClient({ pinHash, enabled: true, lockedUntil: null }));
+      await expect(service.loginWithPin('+2348031234567', '284917')).resolves.toEqual({
+        accessToken: 'access-token',
+        refreshToken: 'refresh-token',
+      });
+      expect(prisma.clientLoginPin.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ failedAttempts: 0, lockedUntil: null }) }),
+      );
+      expect(auditLogService.recordSafely).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'client.login.succeeded', metadata: { method: 'pin' } }),
+      );
+    });
+
+    it.each([
+      ['an unknown phone', null],
+      ['a client without a PIN', pinClient(null)],
+      ['a disabled PIN', pinClient({ pinHash, enabled: false, lockedUntil: null })],
+    ])('answers the same for %s', async (_name, client) => {
+      prisma.client.findUnique.mockResolvedValue(client);
+      await expect(service.loginWithPin('+2348031234567', '284917')).rejects.toThrow('Wrong phone number or PIN');
+      expect(sessionService.createSession).not.toHaveBeenCalled();
+    });
+
+    it('counts a wrong PIN, and locks sign-in at the fifth', async () => {
+      prisma.client.findUnique.mockResolvedValue(pinClient({ pinHash, enabled: true, lockedUntil: null }));
+      prisma.clientLoginPin.update.mockResolvedValueOnce({ failedAttempts: 5 });
+      await expect(service.loginWithPin('+2348031234567', '999111')).rejects.toThrow(UnauthorizedException);
+      expect(prisma.clientLoginPin.update).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ data: expect.objectContaining({ failedAttempts: 0, lockedUntil: expect.any(Date) }) }),
+      );
+      expect(sessionService.createSession).not.toHaveBeenCalled();
+    });
+
+    it('refuses even the right PIN while locked', async () => {
+      prisma.client.findUnique.mockResolvedValue(pinClient({ pinHash, enabled: true, lockedUntil: new Date(Date.now() + 60_000) }));
+      await expect(service.loginWithPin('+2348031234567', '284917')).rejects.toMatchObject({ status: 429 });
+      expect(sessionService.createSession).not.toHaveBeenCalled();
     });
   });
 });

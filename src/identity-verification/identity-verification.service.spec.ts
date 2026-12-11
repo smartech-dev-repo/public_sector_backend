@@ -7,6 +7,7 @@ import {
 import { IdentityLookupResult, IdentityVerificationProvider } from './identity-verification-provider.interface';
 import { IdentityNotFoundError, IdentityProviderUnavailableError } from './identity-lookup-errors';
 import { AuditLogService } from '../audit/audit-log.service';
+import { IdentityLookupRecordStore } from './identity-lookup-record.store';
 
 function fakeProvider(name: string, impl: Partial<IdentityVerificationProvider>): IdentityVerificationProvider {
   return {
@@ -34,11 +35,24 @@ const sampleResult: IdentityLookupResult = {
 
 describe('IdentityVerificationService', () => {
   let audit: { record: jest.Mock };
+  let stored: Map<string, IdentityLookupResult>;
+  let records: { find: jest.Mock; save: jest.Mock };
   beforeEach(() => {
     audit = { record: jest.fn().mockResolvedValue(undefined) };
+    stored = new Map();
+    records = {
+      find: jest.fn(async (kind: string, number: string) => stored.get(`${kind}:${number}`) ?? null),
+      save: jest.fn(async (kind: string, number: string, _provider: string, result: IdentityLookupResult) => {
+        stored.set(`${kind}:${number}`, result);
+      }),
+    };
   });
   const serviceWith = (provider: IdentityVerificationProvider) =>
-    new IdentityVerificationService([provider], audit as unknown as AuditLogService);
+    new IdentityVerificationService(
+      [provider],
+      audit as unknown as AuditLogService,
+      records as unknown as IdentityLookupRecordStore,
+    );
 
   it("returns the provider's BVN lookup", async () => {
     const service = serviceWith(fakeProvider('adhere', { lookupBvn: jest.fn().mockResolvedValue(sampleResult) }));
@@ -84,5 +98,64 @@ describe('IdentityVerificationService', () => {
     audit.record.mockRejectedValue(new Error('db down'));
     const service = serviceWith(fakeProvider('adhere', { lookupBvn: jest.fn().mockRejectedValue(new IdentityProviderUnavailableError('timeout')) }));
     await expect(service.lookupBvn('12345678901')).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+  describe('stored lookups', () => {
+    it('calls the provider once for a number, then serves the stored answer', async () => {
+      const lookupNin = jest.fn().mockResolvedValue(sampleResult);
+      const service = serviceWith(fakeProvider('adhere', { lookupNin }));
+
+      await expect(service.lookupNin('12345678901')).resolves.toEqual(sampleResult);
+      await expect(service.lookupNin('12345678901')).resolves.toEqual(sampleResult);
+
+      expect(lookupNin).toHaveBeenCalledTimes(1);
+      expect(records.save).toHaveBeenCalledWith('NIN', '12345678901', 'adhere', sampleResult);
+    });
+
+    it('keeps BVN and NIN answers apart', async () => {
+      const lookupBvn = jest.fn().mockResolvedValue(sampleResult);
+      const lookupNin = jest.fn().mockResolvedValue({ ...sampleResult, firstName: 'Ada' });
+      const service = serviceWith(fakeProvider('adhere', { lookupBvn, lookupNin }));
+
+      await service.lookupBvn('12345678901');
+      await expect(service.lookupNin('12345678901')).resolves.toMatchObject({ firstName: 'Ada' });
+      expect(lookupNin).toHaveBeenCalledTimes(1);
+    });
+
+    it('shares one provider call between identical lookups running at once', async () => {
+      let answer!: (r: IdentityLookupResult) => void;
+      const lookupBvn = jest.fn(() => new Promise<IdentityLookupResult>((resolve) => (answer = resolve)));
+      const service = serviceWith(fakeProvider('adhere', { lookupBvn }));
+
+      const first = service.lookupBvn('12345678901');
+      const second = service.lookupBvn('12345678901');
+      await new Promise((resolve) => setImmediate(resolve));
+      answer(sampleResult);
+
+      await expect(Promise.all([first, second])).resolves.toEqual([sampleResult, sampleResult]);
+      expect(lookupBvn).toHaveBeenCalledTimes(1);
+    });
+
+    it('stores nothing when the lookup fails, and asks the provider again next time', async () => {
+      const lookupNin = jest
+        .fn()
+        .mockRejectedValueOnce(new IdentityProviderUnavailableError('timeout'))
+        .mockResolvedValueOnce(sampleResult);
+      const service = serviceWith(fakeProvider('adhere', { lookupNin }));
+
+      await expect(service.lookupNin('12345678901')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(records.save).not.toHaveBeenCalled();
+      await expect(service.lookupNin('12345678901')).resolves.toEqual(sampleResult);
+      expect(lookupNin).toHaveBeenCalledTimes(2);
+    });
+
+    it('never stores or reuses the mock provider\'s invented answers', async () => {
+      stored.set('NIN:12345678901', { ...sampleResult, firstName: 'Stored' });
+      const lookupNin = jest.fn().mockResolvedValue(sampleResult);
+      const service = serviceWith(fakeProvider('mock', { lookupNin }));
+
+      await expect(service.lookupNin('12345678901')).resolves.toEqual(sampleResult);
+      expect(records.find).not.toHaveBeenCalled();
+      expect(records.save).not.toHaveBeenCalled();
+    });
   });
 });

@@ -75,6 +75,9 @@ model AdminUser {
   decidedApprovals            ApprovalRequest[]     @relation("ApprovalDecidedBy")
   assignedApprovals           ApprovalRequest[]     @relation("ApprovalAssignedTo")
   resolvedDeductions          LoanRepaymentRecord[]
+  requestedClientLoginPins    ClientLoginPin[]      @relation("ClientLoginPinRequestedBy")
+  approvedClientLoginPins     ClientLoginPin[]      @relation("ClientLoginPinApprovedBy")
+  disabledClientLoginPins     ClientLoginPin[]      @relation("ClientLoginPinDisabledBy")
   profileImageKey             String?
   createdAt                   DateTime              @default(now())
   updatedAt                   DateTime              @updatedAt
@@ -216,6 +219,58 @@ model Client {
   loanRequests  LoanRequest[]
   walletEntries WalletEntry[]
   clientLoans   ClientLoan[]
+  loginPin      ClientLoginPin?
+}
+
+/// A login PIN an admin set up for a client from the back office (with a second admin's
+/// approval). While enabled, the client signs in with phone + PIN and no SMS code is sent.
+model ClientLoginPin {
+  id             String     @id @default(uuid())
+  clientId       String     @unique
+  client         Client     @relation(fields: [clientId], references: [id])
+  /// bcrypt hash; the PIN itself is never stored, logged or returned.
+  pinHash        String
+  enabled        Boolean    @default(true)
+  failedAttempts Int        @default(0)
+  lockedUntil    DateTime?
+  /// When the current PIN was approved, and by whom (maker and checker).
+  pinSetAt       DateTime
+  requestedById  String
+  requestedBy    AdminUser  @relation("ClientLoginPinRequestedBy", fields: [requestedById], references: [id])
+  approvedById   String
+  approvedBy     AdminUser  @relation("ClientLoginPinApprovedBy", fields: [approvedById], references: [id])
+  disabledAt     DateTime?
+  disabledById   String?
+  disabledBy     AdminUser? @relation("ClientLoginPinDisabledBy", fields: [disabledById], references: [id])
+  disabledReason String?
+  lastUsedAt     DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+/// The last successful BVN/NIN answer from the identity provider, reused instead of calling it
+/// again until `expiresAt` (IDENTITY_LOOKUP_RECORD_DAYS after `fetchedAt`, 90 by default). Adhere
+/// can take ~50 s on a number it hasn't seen and charges every call. The number itself is never
+/// stored here: rows are found by `identityHash` (sha256 of the number). Failed lookups and mock
+/// answers are never stored.
+model IdentityLookupRecord {
+  id           String    @id @default(uuid())
+  /// BVN or NIN
+  lookupType   String
+  identityHash String    @db.Char(64)
+  /// The provider that answered (adhere, dojah).
+  provider     String
+  /// IdentityLookupResult, ID photo included.
+  result       Json
+  fetchedAt    DateTime
+  expiresAt    DateTime
+  lastUsedAt   DateTime?
+  /// Times the stored answer was served instead of calling the provider.
+  reuseCount   Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([lookupType, identityHash])
 }
 
 enum OtpPurpose {
@@ -605,53 +660,57 @@ enum ClientDocumentType {
 }
 
 model ClientOnboarding {
-  id                    String           @id @default(uuid())
-  clientId              String           @unique
-  client                Client           @relation(fields: [clientId], references: [id])
-  ippisRecordId         String           @unique
-  ippisRecord           IppisRecord      @relation(fields: [ippisRecordId], references: [id])
-  employeeName          String
-  agency                String
-  bankName              String?
-  accountNumber         String?
-  employeeStatus        String?
-  legacyId              String?
-  identityDateOfBirth   DateTime?
-  identityGender        String?
-  identityPhoneNumber   String?
-  stateOfOrigin         String?
-  lgaOfOrigin           String?
-  stateOfResidence      String?
-  lgaOfResidence        String?
-  address               String?
-  city                  String?
-  zipCode               String?
-  maritalStatus         String?
-  bvn                   String?
-  nin                   String?
-  bvnSelfie             String?
-  ninSelfie             String?
-  liveSelfieKey         String?
-  identityVerified      Boolean?
-  faceMatchBvnScore     Float?
-  faceMatchNinScore     Float?
-  faceMatchPassed       Boolean?
+  id                     String           @id @default(uuid())
+  clientId               String           @unique
+  client                 Client           @relation(fields: [clientId], references: [id])
+  ippisRecordId          String           @unique
+  ippisRecord            IppisRecord      @relation(fields: [ippisRecordId], references: [id])
+  employeeName           String
+  agency                 String
+  bankName               String?
+  accountNumber          String?
+  employeeStatus         String?
+  legacyId               String?
+  identityDateOfBirth    DateTime?
+  identityGender         String?
+  identityPhoneNumber    String?
+  stateOfOrigin          String?
+  lgaOfOrigin            String?
+  stateOfResidence       String?
+  lgaOfResidence         String?
+  address                String?
+  city                   String?
+  zipCode                String?
+  maritalStatus          String?
+  bvn                    String?
+  nin                    String?
+  bvnSelfie              String?
+  ninSelfie              String?
+  liveSelfieKey          String?
+  identityVerified       Boolean?
+  faceMatchBvnScore      Float?
+  faceMatchNinScore      Float?
+  faceMatchPassed        Boolean?
   /// Minimum score (0-100) in force when the photos were compared. Null when face comparison
   /// was switched off at the time, so the photo was kept but not compared.
-  faceMatchMinimumScore Int?
-  step                  OnboardingStep   @default(PHONE_VERIFIED)
-  failureReasons        Json?
-  reviewedBy            String?
-  reviewedByAdmin       AdminUser?       @relation("ClientOnboardingReviewedBy", fields: [reviewedBy], references: [id])
-  onboardedById         String?
-  onboardedByAdmin      AdminUser?       @relation("ClientOnboardingByAdmin", fields: [onboardedById], references: [id])
-  onboardedByAgentId    String?
-  onboardedByAgent      Agent?           @relation(fields: [onboardedByAgentId], references: [id])
-  reviewedAt            DateTime?
-  reviewNote            String?
-  documents             ClientDocument[]
-  createdAt             DateTime         @default(now())
-  updatedAt             DateTime         @updatedAt
+  faceMatchMinimumScore  Int?
+  step                   OnboardingStep   @default(PHONE_VERIFIED)
+  failureReasons         Json?
+  reviewedBy             String?
+  reviewedByAdmin        AdminUser?       @relation("ClientOnboardingReviewedBy", fields: [reviewedBy], references: [id])
+  onboardedById          String?
+  onboardedByAdmin       AdminUser?       @relation("ClientOnboardingByAdmin", fields: [onboardedById], references: [id])
+  onboardedByAgentId     String?
+  onboardedByAgent       Agent?           @relation(fields: [onboardedByAgentId], references: [id])
+  reviewedAt             DateTime?
+  reviewNote             String?
+  /// Set when an admin skipped every onboarding step while setting up a login PIN: the client
+  /// was marked VERIFIED on the IPPIS record alone, with no BVN/NIN check and no face match.
+  onboardingBypassedAt   DateTime?
+  onboardingBypassedById String?
+  documents              ClientDocument[]
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
 }
 
 model ClientDocument {

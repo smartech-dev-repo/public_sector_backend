@@ -273,6 +273,46 @@ describe('AdhereIdentityVerificationProvider', () => {
     );
   });
 
+  it('reads the camelCase NIN shape Adhere returned on 11 Dec 2026', async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, {
+        status: 'success',
+        data: {
+          city: 'Ibadan', phone: '08000000000', photo: 'UEhPVE8=', state: 'Oyo', valid: true, gender: 'Male',
+          address: '1 Test Street', lastName: 'OKAFOR', firstName: 'ADA', id_number: '12345678901',
+          middleName: 'CHI', dateOfBirth: '1990-02-01', nationality: 'NG', telephoneNo: '08000000000',
+          residenceAddress: '1 Test Street',
+        },
+      }),
+    );
+    await expect(provider.lookupNin('12345678901')).resolves.toMatchObject({
+      firstName: 'ADA',
+      lastName: 'OKAFOR',
+      dateOfBirth: '1990-02-01',
+      phoneNumber: '08000000000',
+      photoBase64: 'UEhPVE8=',
+      gender: 'Male',
+      address: '1 Test Street',
+      stateOfResidence: 'Oyo',
+      city: 'Ibadan',
+    });
+  });
+
+  it('allows a lookup 60 s, and retries only a connection that could not be opened', async () => {
+    fetchMock
+      .mockRejectedValueOnce(
+        Object.assign(new TypeError('fetch failed'), { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } }),
+      )
+      .mockResolvedValueOnce(answer(200, { status: 'success', data: { firstname: 'Jane', surname: 'Doe' } }));
+    const timeout = jest.spyOn(AbortSignal, 'timeout');
+
+    await expect(provider.lookupNin('12345678901')).resolves.toMatchObject({ firstName: 'Jane' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(timeout.mock.calls[0][0]).toBeGreaterThan(59_000);
+    timeout.mockRestore();
+  });
+
   it('classifies a timeout and a network failure', async () => {
     fetchMock.mockRejectedValueOnce(
       Object.assign(new Error('t'), { name: 'TimeoutError' }),

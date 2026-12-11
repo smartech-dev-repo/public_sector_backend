@@ -3,6 +3,13 @@
  * caller sees; providers never decide user-facing messages.
  */
 
+/**
+ * How long one BVN/NIN lookup may take. Adhere can take ~50 s on a number it hasn't looked up
+ * before (it is fast afterwards), so this is deliberately long. The apps that call the lookup
+ * endpoints wait longer than this (90 s), so the user gets our answer, not their own timeout.
+ */
+export const IDENTITY_LOOKUP_TIMEOUT_MS = 60_000;
+
 /** The provider answered, and has no record for this number (or rejected it as invalid). */
 export class IdentityNotFoundError extends Error {
   constructor(message = 'No record for this number') {
