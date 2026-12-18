@@ -64,6 +64,17 @@ export const pdfWithCompressedStream = (content: string) => {
   ]);
 };
 
+/**
+ * PDF with one stream (`dictionary` in front of it) whose data is `data`, e.g. image bytes that
+ * happen to contain "/JS ". Used to check stream data isn't mistaken for PDF structure.
+ */
+export const pdfWithStream = (dictionary: string, data: Buffer) =>
+  Buffer.concat([
+    Buffer.from(`%PDF-1.5\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n4 0 obj\n<<${dictionary}/Length ${data.length}>>\nstream\n`, 'latin1'),
+    data,
+    Buffer.from('\nendstream\nendobj\ntrailer\n<</Size 5/Root 1 0 R>>\nstartxref\n9\n%%EOF\n', 'latin1'),
+  ]);
+
 export async function xlsx(): Promise<Buffer> {
   const workbook = new Workbook();
   workbook.addWorksheet('Sheet1').addRows([

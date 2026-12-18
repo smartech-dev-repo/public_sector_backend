@@ -1,4 +1,5 @@
 import { readFileSync } from 'fs';
+import { deflateSync } from 'zlib';
 import { join } from 'path';
 import { sharp } from './sharp';
 import { CV, KYC_DOCUMENT, PHOTO, SPREADSHEET } from './upload-policies';
@@ -13,6 +14,7 @@ import {
   multerFile,
   pdf,
   pdfWithCompressedStream,
+  pdfWithStream,
   png,
   xlsx,
   xlsxParts,
@@ -366,6 +368,45 @@ describe('validateUpload', () => {
           ),
         ),
       ).toMatchObject({ status: 422 });
+    });
+  });
+
+  describe('PDF stream data is not mistaken for structure', () => {
+    /** Binary that looks random but is the same on every run. */
+    const randomBytesFixed = (length: number) => {
+      const out = Buffer.alloc(length);
+      let seed = 42;
+      for (let i = 0; i < length; i++) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        out[i] = seed >> 16;
+      }
+      return out;
+    };
+    // Image, font and page data is binary: "/JS " and similar turn up in it by chance (about 1
+    // scanned 5 MB document in 55 was refused before only dictionaries were scanned).
+    const binaryWith = (marker: string) =>
+      Buffer.concat([randomBytesFixed(2048), Buffer.from(marker, 'latin1'), randomBytesFixed(2048)]);
+
+    it.each([
+      ['JPEG image', '/Type/XObject/Subtype/Image/Filter/DCTDecode', binaryWith('/JS ')],
+      ['uncompressed font', '/Subtype/Type1C', binaryWith('/XFA(')],
+      ['compressed image', '/Type/XObject/Subtype/Image/Filter/FlateDecode', deflateSync(binaryWith('/Launch '))],
+      ['compressed page', '/Filter/FlateDecode', deflateSync(Buffer.from('BT /JS 12 Tf (Hello) Tj ET', 'latin1'))],
+    ])('accepts a PDF whose %s holds a dangerous-looking name in its data', async (_name, dictionary, data) => {
+      await expect(
+        validateUpload(multerFile(pdfWithStream(dictionary, data), 'id.pdf', 'application/pdf'), CV, 'cv'),
+      ).resolves.toMatchObject({ detectedType: 'pdf' });
+    });
+
+    it('still refuses an action declared in a stream\'s own dictionary', async () => {
+      const result = await reasonOf(
+        validateUpload(
+          multerFile(pdfWithStream('/AA<</O<</S/JavaScript/JS 9 0 R>>>>', Buffer.from('x')), 'id.pdf', 'application/pdf'),
+          CV,
+          'cv',
+        ),
+      );
+      expect(result).toMatchObject({ reason: 'dangerous-content' });
     });
   });
 
