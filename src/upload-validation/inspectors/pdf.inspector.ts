@@ -40,7 +40,44 @@ const decodeNames = (text: string) =>
     ),
   );
 
-/** Structure checks plus a scan for dangerous content, including inside compressed streams. */
+/** Where a stream's data starts and ends, and the dictionary in front of it. */
+interface PdfStream {
+  dictionary: string;
+  bodyStart: number;
+  bodyEnd: number;
+}
+
+/** The streams in the file, in order. */
+function findStreams(text: string): PdfStream[] {
+  const streams: PdfStream[] = [];
+  const streamStart = /stream\r?\n/g;
+  let match: RegExpExecArray | null;
+  while ((match = streamStart.exec(text)) !== null) {
+    // "endstream" also ends in "stream": skip it, it closes a stream rather than opening one.
+    if (text.startsWith('end', match.index - 3)) continue;
+    const bodyStart = match.index + match[0].length;
+    const bodyEnd = text.indexOf('endstream', bodyStart);
+    if (bodyEnd === -1) break;
+    // The stream's dictionary sits between the object header ("12 0 obj") and "stream".
+    const header = text.lastIndexOf(' obj', match.index);
+    streams.push({
+      dictionary: text.slice(header === -1 ? Math.max(0, match.index - 4096) : header, match.index),
+      bodyStart,
+      bodyEnd,
+    });
+    streamStart.lastIndex = bodyEnd + 'endstream'.length;
+  }
+  return streams;
+}
+
+/**
+ * Structure checks plus a scan for dangerous content.
+ *
+ * Actions, attachments and forms are declared in dictionaries, which sit either between streams or
+ * inside compressed object streams (/Type /ObjStm). Only those are scanned. Image, font and page
+ * content streams are skipped: they hold binary data where a short name such as "/JS " turns up by
+ * chance (about 1 scanned 5 MB document in 55), which refused ordinary scans as dangerous.
+ */
 export function inspectPdf(buffer: Buffer): void {
   const tail = buffer
     .subarray(Math.max(0, buffer.length - 2048))
@@ -50,30 +87,36 @@ export function inspectPdf(buffer: Buffer): void {
   }
 
   const text = buffer.toString('latin1');
-  if (/\/Encrypt(?=[\s/<>[\]()%{}]|$)/.test(decodeNames(text))) {
+  const streams = findStreams(text);
+
+  // Everything outside stream data: the objects, their dictionaries, the trailer.
+  let structure = '';
+  let from = 0;
+  for (const stream of streams) {
+    structure += text.slice(from, stream.bodyStart);
+    from = stream.bodyEnd;
+  }
+  structure = decodeNames(structure + text.slice(from));
+
+  if (/\/Encrypt(?=[\s/<>[\]()%{}]|$)/.test(structure)) {
     throw new InspectionFailure(
       'undecodable',
       'Password-protected PDFs are not accepted. Remove the password and upload it again.',
     );
   }
-  if (DANGEROUS.test(decodeNames(text))) {
+  if (DANGEROUS.test(structure)) {
     throw new InspectionFailure('dangerous-content', DANGEROUS_MESSAGE);
   }
 
-  // Object streams and content streams are usually Flate-compressed, and names inside them don't
-  // appear in the raw bytes. Inflate each stream and scan it too.
+  // Objects packed into compressed object streams don't appear in the raw bytes: inflate those
+  // streams and scan them too.
   let inflatedTotal = 0;
-  const streamStart = /stream\r?\n/g;
-  let match: RegExpExecArray | null;
-  while ((match = streamStart.exec(text)) !== null) {
-    const bodyStart = match.index + match[0].length;
-    const bodyEnd = text.indexOf('endstream', bodyStart);
-    if (bodyEnd === -1) break;
-    streamStart.lastIndex = bodyEnd;
+  for (const stream of streams) {
+    if (!/\/Type\s*\/ObjStm(?![A-Za-z0-9])/.test(decodeNames(stream.dictionary))) continue;
 
     let inflated: Buffer;
     try {
-      inflated = inflateSync(buffer.subarray(bodyStart, bodyEnd), {
+      inflated = inflateSync(buffer.subarray(stream.bodyStart, stream.bodyEnd), {
         maxOutputLength: MAX_INFLATED_BYTES - inflatedTotal + 1,
       });
     } catch (error) {
@@ -83,7 +126,7 @@ export function inspectPdf(buffer: Buffer): void {
       ) {
         throw new InspectionFailure('dangerous-content', DANGEROUS_MESSAGE);
       }
-      continue; // Not Flate (an image, or another filter): nothing to scan for names.
+      continue; // Not Flate-compressed (another filter): nothing we can scan.
     }
     inflatedTotal += inflated.length;
     if (inflatedTotal > MAX_INFLATED_BYTES) {
