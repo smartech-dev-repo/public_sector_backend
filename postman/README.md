@@ -73,10 +73,14 @@ standalone Health check:
   **Client Assignment** (a client's current agent and admin, reassignment
   with a required reason and history, moving all of an agent's clients,
   and the assignable-agents/admins pickers; gated by `clients:assign`),
-  and **Devices** (the phones agents and clients are locked to, release
+  **Devices** (the phones agents and clients are locked to, release
   requests, approve/reject/release with a reason and optional proof
   file, proof links and a test push; gated by `devices:read`/
-  `devices:manage`).
+  `devices:manage`), and **Client Login PIN** (`/admin/client-login-pins`:
+  search IPPIS records, list clients with a PIN, set up / change / enable
+  a PIN through `approvals:client-pins` approval, disable at once with a
+  reason; gated by `client-pins:read`/`client-pins:manage`, chained
+  through `pin_ippis_record_id`, `pin_client_id` and `client_login_pin`).
 - **Agent** — Auth, this agent's own Session (agent tokens), Profile
   (`GET /agent/me`, read-only), and **Recruitment** (the public,
   multi-step `agents/recruitment/*` flow — email verification by code,
@@ -89,7 +93,10 @@ standalone Health check:
   `/confirm`: linking an unassigned client with the code texted to them),
   and **Loan Requests** (including the `.../loan-requests/eligibility`
   preview).
-- **Client** — Auth (phone + OTP), this client's own Session (client
+- **Client** — Auth (phone + OTP, or phone + PIN via
+  `POST /auth/client/pin/login` for a client an admin set a login PIN up
+  for; `otp/request` then answers `loginMethod: "PIN"` and sends no code),
+  this client's own Session (client
   tokens), Profile (`GET /client/me`, read-only), **Onboarding** (IPPIS
   number linking, BVN/NIN identity submission, and selfie face-match,
   walking the client from `PHONE_VERIFIED` to `Client.status =
@@ -114,6 +121,26 @@ refusal, whose `releaseToken` is saved to `{{device_release_token}}` for
 `device_id` value so you don't collide with someone else's linked phone.
 Other variables these folders set: `device_release_request_id`,
 `admin_device_id`, `client_link_request_id`, `client_link_code`.
+
+## File uploads
+
+Every upload route checks the file from its bytes before anything is
+stored (`src/upload-validation/`), and each one has a request per refusal:
+`File too large (413)` (multer's own "File too large"; 5 MB, or 50 MB for
+spreadsheets), `Disguised file (415)` ("Only … files are accepted."),
+`Damaged file (422)` (undecodable image, PDF or .xlsx) and, where the route
+takes PDFs, `PDF with scripts (422)` (spreadsheets: `Workbook with macros
+(422)`). Attach the kind of file each request's description names; the
+file fields are left empty in the JSON.
+
+## Identity lookups
+
+BVN/NIN lookups (client, agent and admin `.../onboarding/identity`,
+`agents/recruitment/nin/verify` and `.../submit`) can take up to 60 s on
+a number the provider hasn't seen before; successful answers are reused for
+90 days. Each route has `No record for the BVN/NIN (422)` and `Identity
+provider unavailable (503)` requests. Locally the mock provider answers at
+once and its answers aren't stored.
 
 ## Setup
 
